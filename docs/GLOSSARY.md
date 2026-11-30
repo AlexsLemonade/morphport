@@ -58,7 +58,7 @@ Feature names follow CellProfiler's naming (e.g., `Nuclei_Intensity_MeanIntensit
 _Avoid_: measurement, variable (when referring to a feature column)
 
 **Feature selection**:
-Choosing which features to keep for an analysis group, removing those that are uninformative, redundant, or unreliable.
+Choosing which features to keep for a comparison (or, for groupings without a comparison column, for the groupings that share a grouping column), removing those that are uninformative, redundant, or unreliable.
 
 **Profile**:
 A vector of morphological feature values describing one cell or one well.
@@ -112,11 +112,13 @@ _Avoid_: grouping criteria
 
 **Analysis group**:
 A set of profiles that are analyzed together, produced by a grouping (e.g., `kinase_inhibitor` from `moa_grouping`).
+Analysis groups only shape display results (embeddings, clustering, and consensus similarity): features are selected for all groupings that share a comparison or grouping column, and which wells are scored together is decided by the comparison set.
 "Group" is an acceptable shorthand.
 
 **Subgroup**:
-The profiles that share one combination of values of a grouping's subgroup columns.
+The profiles that share one combination of values of a grouping's subgroup columns, or one named set of values of its single subgroup column.
 The grouping is applied separately within each subgroup, so every analysis group belongs to one subgroup.
+Subgroups only divide a grouping's analysis groups; they never change which wells are scored together, or how features are selected or wells scored.
 
 **Group tag**:
 The string that names an analysis group and its output files, made from the aggregate level, the grouping name, and the grouping and subgroup column values that identify the group (e.g., `cell__moa_by_cell_line__treatment=kinase_inhibitor__cell_type=lineA`).
@@ -124,26 +126,25 @@ The string that names an analysis group and its output files, made from the aggr
 ### Comparisons and consensus similarity
 
 **Comparison column**:
-The platemap column whose values are compared within an analysis group (e.g., `treatment` to compare treatments within one cell type, or `cell_type` to compare cell types within one treatment).
+The platemap column whose values are compared within each comparison set (e.g., `treatment` to compare treatments within one cell type, or `cell_type` to compare cell types within one treatment).
 Per-well profiles that share a value are replicates of one test condition.
 It is set per grouping, and a grouping without one has no comparisons.
 _Avoid_: consensus column, replicate column (a platemap may have a replicate number column)
 
-**Comparison set columns**:
-The columns whose values separate a grouping's comparison sets: the grouping column (unless it is the comparison column) and the subgroup columns.
-For example, cell type when comparing treatments within each cell type, or treatment when comparing cell types within each treatment.
-Unlike annotation columns, they decide which wells are compared together.
-_Avoid_: context columns
+**Comparison**:
+The comparison column, comparison reference, and grouping column that groupings in a project share, and the comparison sets they produce (e.g., treatments against DMSO within each cell type).
+Features are selected once per comparison, so a test condition's profiles are comparable across its comparison sets.
+Comparing in the other direction (cell types against their DMSO wells within each treatment) is a different comparison.
 
 **Comparison set**:
-The test conditions of one comparison column, within one combination of comparison set column values in a project, that are measured against the same comparison reference.
-Groupings with the same comparison column, comparison reference, and comparison set columns share their comparison sets, which hold every test condition that any of them includes; a grouping that includes only some of them (e.g., the treatments of one mechanism of action) uses the shared results rather than its own.
-Comparing in the other direction (cell types within each treatment rather than treatments within each cell type) gives different comparison sets.
-An analysis group may include test conditions from several comparison sets (e.g., a group of cell types comparing treatments within each).
+The test conditions of a comparison that are scored together: those within one value of the grouping column, or within one named group of its values, which are pooled (e.g., cell types `lineA` and `lineB` pooled as `neural`).
+Groupings in the same comparison share a comparison set when it has the same name and values, and it holds every test condition that any of them includes; subgroups and filters never split or change it.
+A grouping with a comparison column but no grouping column has one comparison set per project.
 _Avoid_: scoring set, activity set
 
 **Test condition**:
 One value of the comparison column within a comparison set (e.g., treatment `drugA` among the treatments compared within cell type `lineA`, or cell type `lineA` among the cell types compared within treatment `drugA`).
+In a pooled comparison set, a test condition holds its wells from every pooled value (e.g., `drugA` in both `lineA` and `lineB`).
 A test condition belongs to its comparison set rather than to any one analysis group, so every analysis group that includes it shares its profiles and results.
 Comparison reference wells are never part of a test condition: when comparing treatments, DMSO is not a test condition, and when comparing cell types within `drugA`, the DMSO wells of `lineA` are not part of the `lineA` test condition.
 _Avoid_: comparison value, compared item, item, condition (on its own)
@@ -158,7 +159,7 @@ _Avoid_: consensus reference, baseline, negative control (when referring to the 
 
 **Reference normalization**:
 Normalizing a comparison set's per-well profiles to its comparison reference wells, separately for each plate, so that each well describes a change from the reference on its own plate.
-Within each plate, each value of the comparison set columns (other than the reference columns), such as each cell type, is normalized to its own reference wells.
+Within each plate, each well is normalized to the reference wells that share its values in the grouping and comparison columns, other than the reference column, so each cell type is normalized to its own reference wells, even in a pooled comparison set.
 It is applied on top of plate normalization and only to comparison sets with a comparison reference.
 _Avoid_: renormalization, DMSO normalization, centering (when referring to this step)
 
@@ -166,6 +167,7 @@ _Avoid_: renormalization, DMSO normalization, centering (when referring to this 
 A single profile summarizing all the per-well profiles of one test condition, pooled across every plate and batch in its comparison set.
 Consensus profiles are built only from per-well profiles, never span projects, and never include reference wells.
 When the comparison set has a comparison reference, consensus profiles are built from reference-normalized profiles, so they describe a change from the reference; without one, they are built from the plate-normalized profiles as they are.
+In a pooled comparison set, a consensus profile pools the test condition's wells from every pooled value (e.g., every cell type), even if its effects differ between them.
 _Avoid_: signature, level 5 profile, treatment profile
 
 **Consensus similarity**:
@@ -173,7 +175,8 @@ The pairwise similarity between the consensus profiles of the test conditions in
 
 **Phenotypic activity**:
 Whether the per-well profiles of one test condition are more similar to each other than to the comparison reference wells, scored by mean average precision (mAP) within its comparison set.
-Profiles are compared only with others of the same cell type (more generally, the same comparison set column values other than the reference columns), and the score covers all of the test condition's profiles.
+Profiles are compared across plates, but only with others of the same cell type (more generally, the same values in the grouping and comparison columns, other than the reference column), and the score covers all of the test condition's profiles.
+In a pooled comparison set, it therefore measures how reproducible a test condition is within each cell type, not whether its effect is shared across them.
 A test condition is called as **active** when its mAP is significant after correcting for the number of test conditions in its comparison set.
 It is defined only for comparison sets with a comparison reference.
 _Avoid_: activity score, hit (when referring to a test condition called as active)
