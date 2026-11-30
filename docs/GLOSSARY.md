@@ -112,7 +112,7 @@ _Avoid_: grouping criteria
 
 **Analysis group**:
 A set of profiles that are analyzed together, produced by a grouping (e.g., `kinase_inhibitor` from `moa_grouping`).
-Analysis groups only shape display results (embeddings, clustering, and consensus similarity): features are selected for all groupings that share a comparison or grouping column, and which wells are scored together is decided by the comparison set.
+Analysis groups only shape display results (embeddings, clustering, and consensus similarity): features are selected once for all groupings in a project that share a comparison (or, without a comparison column, an aggregate level and grouping column), and which wells are scored together is decided by the comparison set.
 "Group" is an acceptable shorthand.
 
 **Subgroup**:
@@ -138,7 +138,7 @@ Comparing in the other direction (cell types against their DMSO wells within eac
 
 **Comparison set**:
 The test conditions of a comparison that are scored together: those within one value of the grouping column, or within one named group of its values, which are pooled (e.g., cell types `lineA` and `lineB` pooled as `neural`).
-Groupings in the same comparison share a comparison set when it has the same name and values, and it holds every test condition that any of them includes; subgroups and filters never split or change it.
+Groupings in the same comparison share a comparison set when it has the same name and definition, and it holds every test condition that any of them includes; filters and excluded values change which test conditions it holds, but subgroups never do.
 A grouping with a comparison column but no grouping column has one comparison set per project.
 _Avoid_: scoring set, activity set
 
@@ -158,9 +158,9 @@ A grouping sets it with `reference_values` (and `reference_column`, which defaul
 _Avoid_: consensus reference, baseline, negative control (when referring to the wells chosen for this purpose)
 
 **Reference normalization**:
-Normalizing a comparison set's per-well profiles to its comparison reference wells, separately for each plate, so that each well describes a change from the reference on its own plate.
-Within each plate, each well is normalized to the reference wells that share its values in the grouping and comparison columns, other than the reference column, so each cell type is normalized to its own reference wells, even in a pooled comparison set.
-It is applied on top of plate normalization and only to comparison sets with a comparison reference.
+Normalizing a comparison's per-well profiles to its comparison reference wells, separately for each plate, so that each well describes a change from the reference on its own plate.
+Within each plate, each well is normalized to the reference wells that share its raw values in the grouping and comparison columns, other than the reference column, so each cell type is normalized to its own reference wells, even in a pooled comparison set.
+It is applied on top of plate normalization and only to comparisons with a comparison reference.
 _Avoid_: renormalization, DMSO normalization, centering (when referring to this step)
 
 **Consensus profile**:
@@ -175,7 +175,7 @@ The pairwise similarity between the consensus profiles of the test conditions in
 
 **Phenotypic activity**:
 Whether the per-well profiles of one test condition are more similar to each other than to the comparison reference wells, scored by mean average precision (mAP) within its comparison set.
-Profiles are compared across plates, but only with others of the same cell type (more generally, the same values in the grouping and comparison columns, other than the reference column), and the score covers all of the test condition's profiles.
+Profiles are compared across plates, but only with others of the same cell type (more generally, the same raw values in the grouping and comparison columns, other than the reference column), and the score covers all of the test condition's profiles.
 In a pooled comparison set, it therefore measures how reproducible a test condition is within each cell type, not whether its effect is shared across them.
 A test condition is called as **active** when its mAP is significant after correcting for the number of test conditions in its comparison set.
 It is defined only for comparison sets with a comparison reference.

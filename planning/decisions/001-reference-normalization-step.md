@@ -1,5 +1,5 @@
 ---
-Status: partly superseded by Decision-002 (reference normalization runs once per comparison set, not per analysis group)
+Status: partly superseded by Decision-002 (reference normalization runs once per comparison, not per analysis group, and no longer matches on subgroup columns)
 ---
 
 # Reference normalization is a separate per-group step
