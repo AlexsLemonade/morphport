@@ -11,14 +11,14 @@ In a grouping, the grouping column and `groups` decide what is scored together; 
 
 - A **comparison** is fixed, within a project, by the comparison column, the comparison reference, and the grouping column.
   Groupings that share these share the comparison.
-  Feature selection runs once per comparison, on the union of its comparison sets' wells, so a test condition's profiles are comparable across comparison sets.
+  Feature selection runs once per comparison, on the union of the wells its groupings include (their comparison sets' wells, plus any `always_include` wells), so a test condition's profiles are comparable across comparison sets.
 - A **comparison set** is one value of the grouping column, or one named group of its values, which are pooled (e.g. `neural: [A, B]` scores the treatments in cell types A and B together).
   Groupings in the same comparison share a comparison set when it has the same name and values, and it holds the union of the test conditions they include.
   Within a comparison, one name for different values is an error; within a grouping, two names for the same values is an error.
 - A grouping with a comparison column may leave out the grouping column, giving one comparison set per project, but its grouping column may not be the comparison column.
-- Subgroups (`subgroup_columns`, and a new `subgroups` key that takes the same forms as `groups` for a single subgroup column), filters, and `excluded` only select test conditions or divide them into analysis groups.
-  One that varies within a test condition (e.g. a time point filter, or cell type as a subgroup when cell type is not the grouping column) is an error, unless it is the comparison column itself.
-  `always_include` adds wells to analysis groups only, never to comparison sets.
+- Filters and `excluded` select which test conditions (and so which wells for feature selection) a grouping includes; subgroups (`subgroup_columns`, and a new `subgroups` key that takes the same forms as `groups` for a single subgroup column) only divide groups into analysis groups for display.
+  A filter or subgroup column that varies within a test condition (e.g. a time point filter, or cell type as a subgroup when cell type is not the grouping column) is an error, unless it is the comparison column itself.
+  `always_include` adds wells to analysis groups and to feature selection, never to comparison sets, so they are shown but not scored.
 - Analysis groups of a grouping with a comparison reference include the reference wells of their comparison set, without listing them.
 - Reference normalization stays per plate, as in Decision-001, but runs once per comparison set rather than once per analysis group.
   Each well is normalized to the reference wells that share its raw values in the grouping and comparison columns other than the reference column, so each cell type is normalized to its own reference wells, even in a pooled comparison set.
