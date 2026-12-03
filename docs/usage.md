@@ -67,6 +67,9 @@ Any columns not in the table below are ignored.
 | `platemaps_dir`    | No       | Path to a directory laid out like a CPG `metadata/platemaps` directory, used to look up the platemap as described [above](#plates-on-the-cell-painting-gallery). Defaults to the CPG location for CPG projects.
 | `cytotable_preset` | No       | CytoTable preset used to convert the SQLite file to parquet: `cellprofiler_sqlite`, `cellprofiler_sqlite_cpg0016_jump` (default), or `cellprofiler_sqlite_pycytominer`. Use `skip` to skip conversion and read existing profiles from `parquet_path`.
 
+Existing parquet profiles need columns identifying each cell's plate, well, image, and object: `Metadata_Plate`, `Metadata_Well`, `Metadata_ImageNumber`, and `Metadata_ObjectNumber`, as written by the default CytoTable preset.
+The names written by the `cellprofiler_sqlite_pycytominer` preset (`Image_Metadata_Plate`, `Image_Metadata_Well`, and `Metadata_Cells_Number_Object_Number`) are also accepted.
+
 Projects whose names do not follow the CPG format (`cpgNNNN-...`) must provide `sqlite_path` (or `parquet_path`) and one of `platemap_file` or `platemaps_dir`.
 For example, a samplesheet mixing CPG data with local parquet profiles might look like this:
 
@@ -311,7 +314,12 @@ To use a different container from the default container or conda environment spe
 ### Custom Tool Arguments
 
 Many options for the tools used in this pipeline (CytoTable, coSMicQC, pycytominer, and the embedding and clustering steps) are exposed as pipeline parameters; see the parameter documentation for details.
-For example, quality control thresholds can be changed by providing a JSON file of coSMicQC filter settings with `--cosmicqc_filter_file` (the default is [`assets/cosmicqc_filter_settings.json`](../assets/cosmicqc_filter_settings.json)).
+For example, quality control thresholds can be changed by providing a JSON file of coSMicQC filter settings with `--cosmicqc_filter_file`.
+The feature names in the settings must match the channel names in the data.
+Two settings files are included with the pipeline:
+
+- [`assets/cosmicqc_filter_settings_jump.json`](../assets/cosmicqc_filter_settings_jump.json) (the default): for data with JUMP channel names (e.g. `CorrDNA`)
+- [`assets/cosmicqc_filter_settings_pccma.json`](../assets/cosmicqc_filter_settings_pccma.json): for PCCMA data, with PCCMA channel names (e.g. `DNA`); the default thresholds from the [PCCMA quality control](https://github.com/WayScience/pccma/blob/bc7d7dfc2185bc431a2d4a6a5108d52d53ee05bd/4.preprocess_features/qc_thresholds.yml), without its per-cell-line adjustments
 
 To learn how to provide additional arguments to a particular tool of the pipeline, please see the [customising tool arguments](https://nf-co.re/docs/running/configuration/nextflow-for-your-system#modifying-tool-arguments) section of the nf-core website.
 
