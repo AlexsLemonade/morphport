@@ -736,7 +736,7 @@ def main() -> None:
     parser.add_argument(
         "--output-dir",
         type=Path,
-        default=Path("tests/data-full"),
+        default=Path("tests/data-sim"),
         help="Directory to write the gallery layout to (default: %(default)s)",
     )
     parser.add_argument("--seed", type=int, default=2026, help="Random seed")

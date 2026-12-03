@@ -1,0 +1,15 @@
+# Analysis groups for the PCCMA pilot plates (`test_full` profile); see docs/analysis_groups_format.md for the format.
+# Platemap columns include cell_line, seeding_density, condition, and time_point; each plate is one time point (see tests/data-full/README.md).
+default:
+  # All cell lines together at each time point, shown by seeding density
+  - name: cell_lines_by_time
+    grouping_column: time_point
+    groups: one_per_value
+    subgroup_columns: [seeding_density]
+well:
+  # Each cell line compared with U2-OS, at each time point
+  - name: cell_lines_vs_u2os
+    grouping_column: time_point
+    groups: one_per_value
+    comparison_column: cell_line
+    reference_values: [U2-OS]
