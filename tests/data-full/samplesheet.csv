@@ -1,0 +1,7 @@
+plate,project,source,batch,parquet_path,platemap_file,cytotable_preset
+BR00147001,cpg0041-pccma,alexslemonade,Round3_Plate6,s3://cellpainting-gallery/cpg0041-pccma/alexslemonade/workspace/profiles/Round3_Plate6/BR00147001/BR00147001_converted.parquet,tests/data-full/platemaps/BR00147001.txt,skip
+BR00147002,cpg0041-pccma,alexslemonade,Round3_Plate6,s3://cellpainting-gallery/cpg0041-pccma/alexslemonade/workspace/profiles/Round3_Plate6/BR00147002/BR00147002_converted.parquet,tests/data-full/platemaps/BR00147002.txt,skip
+BR00147003,cpg0041-pccma,alexslemonade,Round3_Plate6,s3://cellpainting-gallery/cpg0041-pccma/alexslemonade/workspace/profiles/Round3_Plate6/BR00147003/BR00147003_converted.parquet,tests/data-full/platemaps/BR00147003.txt,skip
+BR00148751,cpg0041-pccma,alexslemonade,Round4_Plate12,s3://cellpainting-gallery/cpg0041-pccma/alexslemonade/workspace/profiles/Round4_Plate12/BR00148751/BR00148751_converted.parquet,tests/data-full/platemaps/BR00148751.txt,skip
+BR00148752,cpg0041-pccma,alexslemonade,Round4_Plate12,s3://cellpainting-gallery/cpg0041-pccma/alexslemonade/workspace/profiles/Round4_Plate12/BR00148752/BR00148752_converted.parquet,tests/data-full/platemaps/BR00148752.txt,skip
+BR00148753,cpg0041-pccma,alexslemonade,Round4_Plate12,s3://cellpainting-gallery/cpg0041-pccma/alexslemonade/workspace/profiles/Round4_Plate12/BR00148753/BR00148753_converted.parquet,tests/data-full/platemaps/BR00148753.txt,skip
