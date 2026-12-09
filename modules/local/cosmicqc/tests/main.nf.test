@@ -8,9 +8,11 @@ nextflow_process {
     tag "cosmicqc"
 
     // Fixtures in tests/fixtures are written by tests/fixtures/generate_fixtures.py (see its docstring):
-    // - profiles_P1.parquet: a 96-well plate with 5 cells in each of wells A01, B02, C03, D06, G11, H06, and E12,
-    //   where A01, H06, and E12 are edge wells, with designed outliers (cells 7 and 15) and NaN values
+    // - profiles_P1.parquet: a plate with 5 cells in each of wells A01, B02, C03, D06, G11, H06, and E12,
+    //   with designed outliers (cells 7 and 15) and NaN values. As a 96-well plate, A01, H06, and E12 are
+    //   edge wells; as a 384-well plate, only A01 is
     // - profiles_P1_no_image_number.parquet: the same plate without Metadata_ImageNumber
+    // - profiles_P1_well_P24.parquet: the same plate with well E12 renamed to P24, which does not fit a 96-well plate
     // - profiles_P1_empty.parquet: the same columns with no rows
     // - settings_main.json: outlier conditions for profiles_P1.parquet, three of which are skipped
     // - settings_all_skipped.json: only the two skipped outlier conditions
@@ -19,9 +21,15 @@ nextflow_process {
     // - settings_invalid.json: a threshold of 0, a boolean threshold, and a repeated condition name
 
     // Input tuple and settings file, as Groovy source text; closures because moduleDir is only defined inside a test.
-    def processInputs = { fixtureDir, parquet, settings, edgeWellsIncluded -> """
+    // plateSizeDeclared is whether the plate size came from the samplesheet (true) or is the default (false).
+    def processInputs = { fixtureDir, parquet, settings, edgeWellsIncluded, plateSize, plateSizeDeclared -> """
         input[0] = [
-            [plate_id: 'P1', edge_wells_included: ${edgeWellsIncluded}],
+            [
+                plate_id: 'P1',
+                edge_wells_included: ${edgeWellsIncluded},
+                plate_size: ${plateSize},
+                plate_size_declared: ${plateSizeDeclared},
+            ],
             file('${fixtureDir}/${parquet}'),
         ]
         input[1] = file('${settings}')
@@ -56,7 +64,7 @@ nextflow_process {
         when {
             process {
                 processInputs("${moduleDir}/tests/fixtures", 'profiles_P1.parquet',
-                    "${moduleDir}/tests/fixtures/settings_main.json", false)
+                    "${moduleDir}/tests/fixtures/settings_main.json", false, 96, true)
             }
         }
 
@@ -128,7 +136,7 @@ nextflow_process {
         when {
             process {
                 processInputs("${moduleDir}/tests/fixtures", 'profiles_P1.parquet',
-                    "${moduleDir}/tests/fixtures/settings_main.json", true)
+                    "${moduleDir}/tests/fixtures/settings_main.json", true, 96, true)
             }
         }
 
@@ -146,11 +154,144 @@ nextflow_process {
                 assert cosmicqc_filtering.cells_input == 35
                 assert cosmicqc_filtering.cells_output == 33
                 assert edge_filtering.edge_wells_included == true
-                assert edge_filtering.plate_size == null
+                // the plate size is reported even when no edge wells are removed
+                assert edge_filtering.plate_size == 96
                 assert edge_filtering.wells_removed == 0
                 assert edge_filtering.edge_wells == []
                 assert edge_filtering.cells_input == 35
                 assert edge_filtering.cells_output == 35
+            }
+        }
+    }
+
+    test("plate size left at the default with edge wells removed - removes 384-well edge wells and warns of a possible smaller plate") {
+
+        when {
+            process {
+                processInputs("${moduleDir}/tests/fixtures", 'profiles_P1.parquet',
+                    "${moduleDir}/tests/fixtures/settings_none.json", false, 384, false)
+            }
+        }
+
+        then {
+            assert process.success
+            def (_meta, parquet, summary) = process.out.result[0]
+
+            // on a 384-well plate, H06 and E12 are interior wells, so only A01 is removed
+            def filtered = path(parquet).parquet
+            assert filtered.rowCount == 30
+            assert columnValues(filtered, 'Metadata_Well').unique() == ['B02', 'C03', 'D06', 'G11', 'H06', 'E12']
+
+            with(path(summary).json) {
+                assert edge_filtering.edge_wells_included == false
+                assert edge_filtering.plate_size == 384
+                assert edge_filtering.wells_removed == 1
+                assert edge_filtering.edge_wells == ['A01']
+                assert edge_filtering.cells_input == 35
+                assert edge_filtering.cells_output == 30
+            }
+
+            assert path(process.out.warnings[0][2]).readLines() == [
+                "No plate_size was given in the samplesheet, so edge wells were removed as for a 384-well plate, but every well fits a 96-well plate. If this is a 96-well plate, set plate_size to 96 in the samplesheet; if not, set it to 384 to remove this warning.",
+            ]
+        }
+    }
+
+    test("plate size of 384 from the samplesheet with edge wells removed - removes 384-well edge wells without warnings") {
+
+        when {
+            process {
+                processInputs("${moduleDir}/tests/fixtures", 'profiles_P1.parquet',
+                    "${moduleDir}/tests/fixtures/settings_none.json", false, 384, true)
+            }
+        }
+
+        then {
+            assert process.success
+            def (_meta, parquet, summary) = process.out.result[0]
+            assert path(parquet).parquet.rowCount == 30
+            with(path(summary).json) {
+                assert edge_filtering.plate_size == 384
+                assert edge_filtering.edge_wells == ['A01']
+            }
+            assert process.out.warnings == []
+        }
+    }
+
+    test("plate size left at the default with edge wells included - does not warn of a possible smaller plate") {
+
+        when {
+            process {
+                processInputs("${moduleDir}/tests/fixtures", 'profiles_P1.parquet',
+                    "${moduleDir}/tests/fixtures/settings_none.json", true, 384, false)
+            }
+        }
+
+        then {
+            assert process.success
+            def (_meta, parquet, summary) = process.out.result[0]
+            assert path(parquet).parquet.rowCount == 35
+            with(path(summary).json) {
+                assert edge_filtering.edge_wells_included == true
+                assert edge_filtering.plate_size == 384
+                assert edge_filtering.wells_removed == 0
+            }
+            assert process.out.warnings == []
+        }
+    }
+
+    test("plate size left at the default with a well beyond a 96-well plate - removes 384-well edge wells without warnings") {
+
+        when {
+            process {
+                processInputs("${moduleDir}/tests/fixtures", 'profiles_P1_well_P24.parquet',
+                    "${moduleDir}/tests/fixtures/settings_none.json", false, 384, false)
+            }
+        }
+
+        then {
+            assert process.success
+            def (_meta, parquet, summary) = process.out.result[0]
+            assert path(parquet).parquet.rowCount == 25
+            with(path(summary).json) {
+                assert edge_filtering.plate_size == 384
+                // opposite corners of a 384-well plate
+                assert edge_filtering.edge_wells == ['A01', 'P24']
+            }
+            assert process.out.warnings == []
+        }
+    }
+
+    test("well beyond the plate size from the samplesheet, with edge wells removed - fails") {
+
+        when {
+            process {
+                processInputs("${moduleDir}/tests/fixtures", 'profiles_P1_well_P24.parquet',
+                    "${moduleDir}/tests/fixtures/settings_none.json", false, 96, true)
+            }
+        }
+
+        then {
+            assert process.failed
+            assert process.stdout.any { line ->
+                line.contains("Plate 'P1': 1 well(s) do not fit a 96-well plate (8 rows by 12 columns), the plate size from the samplesheet: P24.")
+            }
+        }
+    }
+
+    test("well beyond the plate size from the samplesheet, with edge wells included - fails") {
+
+        when {
+            process {
+                processInputs("${moduleDir}/tests/fixtures", 'profiles_P1_well_P24.parquet',
+                    "${moduleDir}/tests/fixtures/settings_none.json", true, 96, true)
+            }
+        }
+
+        then {
+            assert process.failed
+            assert process.stdout.any { line ->
+                line.contains("Plate 'P1': 1 well(s) do not fit a 96-well plate (8 rows by 12 columns), the plate size from the samplesheet: P24.")
             }
         }
     }
@@ -160,7 +301,7 @@ nextflow_process {
         when {
             process {
                 processInputs("${moduleDir}/tests/fixtures", 'profiles_P1.parquet',
-                    "${moduleDir}/tests/fixtures/settings_all_skipped.json", true)
+                    "${moduleDir}/tests/fixtures/settings_all_skipped.json", true, 96, true)
             }
         }
 
@@ -187,7 +328,7 @@ nextflow_process {
         when {
             process {
                 processInputs("${moduleDir}/tests/fixtures", 'profiles_P1_empty.parquet',
-                    "${moduleDir}/tests/fixtures/settings_main.json", false)
+                    "${moduleDir}/tests/fixtures/settings_main.json", false, 96, true)
             }
         }
 
@@ -208,9 +349,9 @@ nextflow_process {
                 // every condition is skipped for having no cells, with one warning for the plate
                 assert cosmicqc_filtering.skipped_conditions.keySet() == settings.collect { condition -> condition.name } as Set
                 assert cosmicqc_filtering.skipped_conditions.values().every { skip -> skip == [reason: 'no_cells', features: []] }
-                // there are no wells to infer the plate format from, so no edge wells are removed
+                // there are no wells, so no edge wells are removed
                 assert edge_filtering.edge_wells_included == false
-                assert edge_filtering.plate_size == null
+                assert edge_filtering.plate_size == 96
                 assert edge_filtering.wells_removed == 0
             }
             assert path(process.out.warnings[0][2]).readLines() == [
@@ -224,7 +365,7 @@ nextflow_process {
         when {
             process {
                 processInputs("${moduleDir}/tests/fixtures", 'profiles_P1.parquet',
-                    "${moduleDir}/tests/fixtures/settings_remove_all.json", true)
+                    "${moduleDir}/tests/fixtures/settings_remove_all.json", true, 96, true)
             }
         }
 
@@ -250,7 +391,7 @@ nextflow_process {
         when {
             process {
                 processInputs("${moduleDir}/tests/fixtures", 'profiles_P1.parquet',
-                    "${moduleDir}/tests/fixtures/settings_none.json", true)
+                    "${moduleDir}/tests/fixtures/settings_none.json", true, 96, true)
             }
         }
 
@@ -272,7 +413,7 @@ nextflow_process {
         when {
             process {
                 processInputs("${moduleDir}/tests/fixtures", 'profiles_P1.parquet',
-                    "${moduleDir}/tests/fixtures/settings_invalid.json", true)
+                    "${moduleDir}/tests/fixtures/settings_invalid.json", true, 96, true)
             }
         }
 
@@ -295,7 +436,7 @@ nextflow_process {
         when {
             process {
                 processInputs("${moduleDir}/tests/fixtures", 'profiles_P1_no_image_number.parquet',
-                    "${moduleDir}/tests/fixtures/settings_main.json", true)
+                    "${moduleDir}/tests/fixtures/settings_main.json", true, 96, true)
             }
         }
 
@@ -314,7 +455,7 @@ nextflow_process {
         when {
             process {
                 processInputs("${moduleDir}/tests/fixtures", 'profiles_P1.parquet',
-                    "${moduleDir}/tests/fixtures/settings_main.json", false)
+                    "${moduleDir}/tests/fixtures/settings_main.json", false, 96, true)
             }
         }
 

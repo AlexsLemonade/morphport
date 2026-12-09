@@ -14,9 +14,10 @@ Writes these files to the directory containing this script.
 Plate P1, a per-cell plate as PYCYTOMINER_ANNOTATE writes it, with 5 cells in each of 7 wells (35 rows):
 
 - profiles_P1.parquet: wells A01, B02, C03, D06, G11, H06, and E12.
-  The highest row is H and the highest column is 12, so the plate is inferred to be a 96-well plate.
-  Its edge wells are A01 (a corner), H06 (edge row only), and E12 (edge column only);
+  The highest row is H and the highest column is 12, so every well fits a 96-well plate.
+  As a 96-well plate, its edge wells are A01 (a corner), H06 (edge row only), and E12 (edge column only);
   removing them leaves the 20 cells in the interior wells B02, C03, D06, and G11.
+  As a 384-well plate, its only edge well is A01.
   Text metadata columns are pandas string[pyarrow] columns, as annotation writes them.
   Feature values follow a small repeating pattern, except:
     - cell 7 (B02) is extreme in both Nuclei_Intensity_MassDisplacement_CorrDNA and
@@ -29,6 +30,8 @@ Plate P1, a per-cell plate as PYCYTOMINER_ANNOTATE writes it, with 5 cells in ea
     - Cells_AreaShape_EulerNumber alternates between 1 and 0; with only two values, its mean lies
       between them, so no cell has a z-score of 0
 - profiles_P1_no_image_number.parquet: the same plate without the Metadata_ImageNumber column
+- profiles_P1_well_P24.parquet: the same plate with well E12 renamed to P24, which is beyond the
+  layout of a 96-well plate and is a corner of a 384-well plate
 
 Outlier condition settings:
 
@@ -177,6 +180,9 @@ def main() -> None:
     p1.to_parquet(FIXTURE_DIR / "profiles_P1.parquet", index=False)
     p1.drop(columns="Metadata_ImageNumber").to_parquet(
         FIXTURE_DIR / "profiles_P1_no_image_number.parquet", index=False
+    )
+    p1.replace({"Metadata_Well": {"E12": "P24"}}).to_parquet(
+        FIXTURE_DIR / "profiles_P1_well_P24.parquet", index=False
     )
     p1.head(0).to_parquet(FIXTURE_DIR / "profiles_P1_empty.parquet", index=False)
     write_json(SETTINGS_MAIN, "settings_main.json")
