@@ -106,13 +106,13 @@ These files are intermediate outputs and are only published with `--publish_opti
   - `cosmicqc_summary_<plate_id>.json`: Filtering summary for the plate, including:
     - `filter_settings`: the filter conditions used (from `--cosmicqc_filter_file`).
     - `cosmicqc_filtering`: cell counts before and after outlier removal, the fraction of cells removed, the number of outliers found by each condition, and any conditions skipped, with the reason and the features involved.
-    - `edge_filtering`: whether edge wells were included, the inferred plate size, the edge wells removed, and cell counts before and after edge well removal.
+    - `edge_filtering`: whether edge wells were included, the plate size, the edge wells removed, and cell counts before and after edge well removal.
   - `<plate_id>_cosmicqc_warnings.txt`: Warnings about skipped outlier conditions, cells with missing feature values that were not evaluated, plates with no cells, and plates with every cell removed.
     This file is only present if there were any warnings for the plate.
 
 </details>
 
-When edge wells are excluded, wells on the border of the plate are removed first, based on a standard 96-, 384-, or 1536-well layout inferred from the wells present.
+When edge wells are excluded, wells on the border of the plate are removed first, based on the standard layout for the plate's `plate_size` in the samplesheet (384 wells by default).
 [coSMicQC](https://github.com/cytomining/coSMicQC) then flags outlier cells using the feature thresholds in each filter condition, and those cells are removed.
 
 ### Aggregation

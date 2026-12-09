@@ -16,9 +16,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `PHENOTYPIC_ACTIVITY`: scores the phenotypic activity of each test condition in those groups with mean average precision (mAP) from copairs, on the reference-normalized profiles.
   Outputs are written to `phenotypic_activity/` as `phenotypic_activity_*.parquet` and `phenotypic_activity_summary_*.json`.
   Scoring is set with the new `--phenotypic_activity_distance_metric`, `--phenotypic_activity_null`, `--phenotypic_activity_null_size`, `--phenotypic_activity_fdr_threshold`, and `--consensus_min_wells` parameters.
+- An optional `plate_size` samplesheet column (`96`, `384`, or `1536`; 384 if blank) sets the size of each plate, which is used to identify edge wells.
+  `COSMICQC_FILTER` fails if a plate has a well that does not fit a plate of its size.
 
 ### `Changed`
 
+- `COSMICQC_FILTER` no longer infers the plate size from the wells present when removing edge wells; it uses the new `plate_size` samplesheet column.
+  A 96-well plate with no `plate_size` is now treated as a 384-well plate, so only its first row and column are removed; a warning is written when every well on such a plate would fit a smaller plate.
+  `edge_filtering.plate_size` in the coSMicQC summary now always holds the plate size, including when edge wells are not removed.
 - `HIERARCHICAL_CLUSTERING` is renamed to `HIERARCHICAL_CLUSTERING_PROFILES`, and its outputs are renamed to `clustering_profiles_linkage_*.parquet`, `clustering_profiles_leaves_*.parquet`, and `clustering_profiles_summary_*.json`, to distinguish them from the feature clustering outputs.
   The `n_samples` and `n_samples_zero_length` keys in the clustering summary files are renamed to `n_profiles` and `n_profiles_zero_length`.
 - `--clustering_linkage_method` and `--clustering_distance_metric` are renamed to `--clustering_profiles_linkage_method` and `--clustering_profiles_distance_metric`.

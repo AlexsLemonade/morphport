@@ -65,6 +65,7 @@ Any columns not in the table below are ignored.
 | `parquet_path`     | No       | Path or glob (for profiles split across files) to existing parquet profiles, ending in `.parquet`. Required when `cytotable_preset` is `skip`, and ignored otherwise.
 | `platemap_file`    | No       | Path to the plate's platemap file. Takes precedence over `platemaps_dir`.
 | `platemaps_dir`    | No       | Path to a directory laid out like a CPG `metadata/platemaps` directory, used to look up the platemap as described [above](#plates-on-the-cell-painting-gallery). Defaults to the CPG location for CPG projects.
+| `plate_size`       | No       | Number of wells on the plate: `96`, `384` (default), or `1536`. Used to identify the wells on the edge of the plate, so set it for any plate that is not a 384-well plate. The pipeline stops if a plate has a well that does not fit a plate of this size.
 | `cytotable_preset` | No       | CytoTable preset used to convert the SQLite file to parquet: `cellprofiler_sqlite`, `cellprofiler_sqlite_cpg0016_jump` (default), or `cellprofiler_sqlite_pycytominer`. Use `skip` to skip conversion and read existing profiles from `parquet_path`.
 
 Existing parquet profiles need columns identifying each cell's plate, well, image, and object: `Metadata_Plate`, `Metadata_Well`, `Metadata_ImageNumber`, and `Metadata_ObjectNumber`, as written by the default CytoTable preset.
