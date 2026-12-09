@@ -27,10 +27,10 @@ tests/data/**/*.parquet
 
 # simulated full-size test data from scripts/generate_full_test_data.py:
 # track the samplesheets, analysis groups files, and README, but not the generated gallery layout
-tests/data-full/*
-!tests/data-full/README.md
-!tests/data-full/*.csv
-!tests/data-full/*.yml
+tests/data-sim/*
+!tests/data-sim/README.md
+!tests/data-sim/*.csv
+!tests/data-sim/*.yml
 
 
 # upstream PCCMA metadata copied by assets/pccma/scripts/build_source.py:

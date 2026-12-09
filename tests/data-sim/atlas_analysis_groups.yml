@@ -1,5 +1,5 @@
-# Analysis groups for the simulated atlas data (`test_full` profile); see docs/analysis_groups_format.md for the format.
-# Platemap columns include Cell_Line_Name and time_point; each plate is one time point (see tests/data-full/README.md).
+# Analysis groups for the simulated atlas data (`test_sim` profile); see docs/analysis_groups_format.md for the format.
+# Platemap columns include Cell_Line_Name and time_point; each plate is one time point (see tests/data-sim/README.md).
 cell:
   # All cell lines together, at each time point
   - name: cell_lines_by_time
