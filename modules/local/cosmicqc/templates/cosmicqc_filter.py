@@ -31,8 +31,8 @@ OPTIONAL_METADATA = [
     "Cytoplasm_Number_Object_Number",
 ]
 
-# Standard microplate formats: (n_rows, n_cols) for each supported well count.
-PLATE_FORMATS = {
+# Standard microplate layouts: (n_rows, n_cols) for each supported plate size (number of wells).
+PLATE_LAYOUTS = {
     96: (8, 12),
     384: (16, 24),
     1536: (32, 48),
@@ -105,45 +105,60 @@ def row_letters_to_index(row_letters: str) -> int:
     return index
 
 
-def infer_plate_format(max_row: int, max_col: int) -> int:
-    """Infer the plate size (96, 384, or 1536) from the highest observed row/column indices."""
-    for plate_size, (n_rows, n_cols) in sorted(PLATE_FORMATS.items()):
-        if max_row <= n_rows and max_col <= n_cols:
-            return plate_size
-    raise ValueError(
-        f"Wells span row {max_row} / column {max_col}, which doesn't fit a standard plate format."
-    )
-
-
-def find_edge_wells(wells: list[str]) -> tuple[int, set[str]]:
+def parse_well_positions(wells: list[str]) -> dict[str, tuple[int, int]]:
     """
-    Given an iterable of well ids like 'A01', 'H12', 'AB28', infer the plate size (96, 384, or
-    1536, based on the highest row/column indices among the wells present) and return it along
-    with the subset of wells that fall in that plate's outermost rows or columns.
-
-    This function assumes that all wells in a plate are filled with media; if some
-    wells are empty, the inferred edge wells may be inaccurate.
+    Given an iterable of well ids like 'A01', 'H12', 'AB28', return a dictionary of each well id
+    and its 1-based (row, column) position on the plate.
     """
     well_id_pattern = re.compile(r"([A-Za-z]+)([0-9]+)")
-    parsed = {}
+    positions = {}
     for well in wells:
         match = well_id_pattern.fullmatch(well)
         if not match:
             raise ValueError(f"Could not parse well id '{well}' into row/column")
         row_letters, col_digits = match.groups()
-        parsed[well] = (row_letters_to_index(row_letters), int(col_digits))
+        positions[well] = (row_letters_to_index(row_letters), int(col_digits))
+    return positions
 
-    max_row = max(row for row, _ in parsed.values())
-    max_col = max(col for _, col in parsed.values())
-    plate_size = infer_plate_format(max_row, max_col)
-    n_rows, n_cols = PLATE_FORMATS[plate_size]
 
-    edge_wells = {
+def find_unexpected_wells(
+    positions: dict[str, tuple[int, int]], plate_size: int
+) -> list[str]:
+    """Return the wells (sorted) whose row or column is beyond the layout of a plate of the given size."""
+    n_rows, n_cols = PLATE_LAYOUTS[plate_size]
+    return sorted(
+        well for well, (row, col) in positions.items() if row > n_rows or col > n_cols
+    )
+
+
+def find_smaller_plate_size(
+    positions: dict[str, tuple[int, int]], plate_size: int
+) -> int | None:
+    """
+    Return the smallest standard plate size below the given one that still holds every well,
+    or None if no smaller plate does.
+    """
+    for smaller_size in sorted(PLATE_LAYOUTS):
+        if smaller_size >= plate_size:
+            break
+        if not find_unexpected_wells(positions, smaller_size):
+            return smaller_size
+    return None
+
+
+def find_edge_wells(positions: dict[str, tuple[int, int]], plate_size: int) -> set[str]:
+    """
+    Return the subset of wells that fall in the outermost rows or columns of a plate of the given size.
+
+    This function assumes that all wells in a plate are filled with media, so that the wells
+    in the outermost rows and columns are the ones exposed to edge effects.
+    """
+    n_rows, n_cols = PLATE_LAYOUTS[plate_size]
+    return {
         well
-        for well, (row, col) in parsed.items()
+        for well, (row, col) in positions.items()
         if row in (1, n_rows) or col in (1, n_cols)
     }
-    return plate_size, edge_wells
 
 
 def find_skip_reason(df: pd.DataFrame, features: list[str]) -> dict | None:
@@ -202,6 +217,9 @@ def main():
     plate_id = "${meta.plate_id}"
     task_process = "${task.process}"
     edge_wells_included = "${meta.edge_wells_included}" == "true"
+    # the plate size from the samplesheet (96, 384, or 1536), or the default when it was left blank
+    plate_size = int("${meta.plate_size}")
+    plate_size_declared = "${meta.plate_size_declared}" == "true"
 
     with open(filter_settings_file) as f:
         filter_conditions = json.load(f)
@@ -231,23 +249,55 @@ def main():
         col for col in OPTIONAL_METADATA if col in df.columns
     ]
 
+    # every well must fit the layout of the plate size from the samplesheet,
+    # whether or not edge wells are removed
+    if plate_size not in PLATE_LAYOUTS:
+        raise ValueError(
+            f"Plate '{plate_id}': plate size must be one of {sorted(PLATE_LAYOUTS)}, got {plate_size}."
+        )
+    well_positions = parse_well_positions(df["Metadata_Well"].unique())
+    unexpected_wells = find_unexpected_wells(well_positions, plate_size)
+    if unexpected_wells:
+        n_rows, n_cols = PLATE_LAYOUTS[plate_size]
+        size_source = (
+            "from the samplesheet"
+            if plate_size_declared
+            else "the default, as the samplesheet has no plate_size for this plate"
+        )
+        print(
+            f"Plate '{plate_id}': {len(unexpected_wells)} well(s) do not fit a {plate_size}-well plate"
+            f" ({n_rows} rows by {n_cols} columns), the plate size {size_source}:"
+            f" {', '.join(unexpected_wells)}."
+            " Set plate_size for this plate in the samplesheet to 96, 384, or 1536.",
+            file=sys.stderr,
+        )
+        sys.exit(1)
+
+    warning_messages = []
+
     # optionally drop wells on the border of the plate before coSMicQC outlier detection.
-    # edge wells are identified based on a standard 96-, 384-, or 1536-well plate layout,
-    # inferred from the wells present.
-    # an empty plate has no wells to infer the plate format from, so edge filtering is skipped
+    # edge wells are the outermost rows and columns of a standard plate layout of the given size.
     cells_before_edge_filter = len(df)
-    plate_size = None
     removed_edge_wells = []
     if not edge_wells_included and cells_before_edge_filter > 0:
-        plate_size, edge_wells = find_edge_wells(df["Metadata_Well"].unique())
-        removed_edge_wells = sorted(edge_wells)
+        # a plate left at the default size whose wells all fit a smaller plate may be a smaller
+        # plate, which would have different edge wells
+        if not plate_size_declared:
+            smaller_size = find_smaller_plate_size(well_positions, plate_size)
+            if smaller_size is not None:
+                warning_messages.append(
+                    f"No plate_size was given in the samplesheet, so edge wells were removed as for a"
+                    f" {plate_size}-well plate, but every well fits a {smaller_size}-well plate."
+                    f" If this is a {smaller_size}-well plate, set plate_size to {smaller_size} in the samplesheet;"
+                    f" if not, set it to {plate_size} to remove this warning."
+                )
+        removed_edge_wells = sorted(find_edge_wells(well_positions, plate_size))
         df = df[~df["Metadata_Well"].isin(removed_edge_wells)]
 
     # cell_count reflects the population after edge-well removal (if any), since that's the
     # population coSMicQC's outlier detection uses
     cell_count = len(df)
 
-    warning_messages = []
     if cells_before_edge_filter == 0:
         warning_messages.append(
             "The plate has no cells, so no outlier conditions were applied."
