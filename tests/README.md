@@ -24,7 +24,7 @@ Read parquet files with `path(file).parquet` from the [nft-parquet](https://gith
 Counts, column names, and the schema are read from the file footer, so they also work for files with zero rows (e.g. outputs of skipped groups).
 
 As of 0.0.4, `schema` only distinguishes the basic types: 8- and 16-bit integers are reported as `Integer`, dates and timestamps as `Integer` or `Long`, and nested columns are flattened into dotted names (e.g. `address.city`).
-Avoid `rowIndex(n)` for now: in 0.0.4 `rowIndex(0)` and `rowIndex(1)` both return the first row, and `rowIndex(n)` returns row `n - 1`.
+Avoid `rowIndex(n)` for now: in 0.0.5 `rowIndex(0)` and `rowIndex(1)` both return the first row, and `rowIndex(n)` returns row `n - 1`.
 
 Test each property of a parquet output individually.
 Don't snapshot parquet md5s (they change with the writing library's version) or values calculated by the pipeline.
@@ -46,6 +46,3 @@ then {
     }
 }
 ```
-
-nft-parquet 0.0.4 is not yet in the nf-test plugin registry, so `nf-test.config` loads it from the local index in `tests/nft-plugins.json` under the id `nft-parquet-github`.
-Once the registry lists 0.0.4, remove that file and the `repository` line, and load `nft-parquet@0.0.4` instead.

@@ -88,7 +88,7 @@
                     "default": "on",
                     "description": "Whether to remove wells on the border of the plate before coSMicQC filtering: 'on' (or true) removes edge wells, and 'off' (or false) keeps all wells.",
                     "enum": ["on", "off", true, false],
-                    "help_text": "This filter assumes that all wells in a plate are filled with media, and will exclude only the plate edges. If there are empty wells on the plate, this filtering may not be sufficient. To compare results with and without edge wells, run the pipeline twice with different output directories."
+                    "help_text": "Edge wells are the outermost rows and columns of a plate of the size given by `plate_size` in the samplesheet (384 wells if not given). This filter assumes that all wells in a plate are filled with media, and will exclude only the plate edges. If there are empty wells on the plate, this filtering may not be sufficient. To compare results with and without edge wells, run the pipeline twice with different output directories."
                 }
             }
         },

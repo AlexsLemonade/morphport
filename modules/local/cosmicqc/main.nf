@@ -38,7 +38,7 @@ process COSMICQC_FILTER {
         },
         "edge_filtering": {
             "edge_wells_included": ${meta.edge_wells_included},
-            "plate_size": null,
+            "plate_size": ${meta.plate_size},
             "wells_removed": 0,
             "edge_wells": [],
             "cells_input": 0,
