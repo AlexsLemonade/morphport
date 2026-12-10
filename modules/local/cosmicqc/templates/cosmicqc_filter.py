@@ -258,10 +258,6 @@ def main():
         raise ValueError(
             f"Plate '{plate_id}': plate size must be one of {sorted(PLATE_LAYOUTS)}, got {plate_size}."
         )
-    # the workflow checks every platemap well against the plate size before annotation
-    # (CREATE_ANALYSIS_GROUPS), so the wells are not checked again here
-    well_positions = parse_well_positions(df["Metadata_Well"].unique())
-
     warning_messages = []
 
     # optionally drop wells on the border of the plate before coSMicQC outlier detection.
@@ -269,6 +265,9 @@ def main():
     cells_before_edge_filter = len(df)
     removed_edge_wells = []
     if not edge_wells_included and cells_before_edge_filter > 0:
+        # the workflow checks every platemap well against the plate size before annotation
+        # (CREATE_ANALYSIS_GROUPS), so the wells are not checked again here
+        well_positions = parse_well_positions(df["Metadata_Well"].unique())
         # a plate left at the default size whose wells all fit a smaller plate may be a smaller
         # plate, which would have different edge wells
         if not plate_size_declared:
