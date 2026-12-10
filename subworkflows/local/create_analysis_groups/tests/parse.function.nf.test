@@ -1287,4 +1287,194 @@ nextflow_function {
             assert function.result == ['Metadata_treatment']
         }
     }
+
+    //
+    // parsePlatemapWells, findUnexpectedWells, platemapWellErrors
+    //
+
+    test("parsePlatemapWells: returns the wells in the well column, without blank values") {
+
+        function "parsePlatemapWells"
+
+        when {
+            function {
+                """
+                def platemap = new File(File.createTempDir('platemaps-'), 'wells.txt')
+                platemap.text = 'well_position\\ttreatment\\nA01\\tdrugA\\n\\tdrugB\\n P24 \\tDMSO\\n'
+                input[0] = platemap.path
+                input[1] = 'well_position'
+                """
+            }
+        }
+
+        then {
+            assert function.success
+            assert function.result == ['A01', 'P24']
+        }
+    }
+
+    test("findUnexpectedWells: wells within the plate layout are not returned") {
+
+        function "findUnexpectedWells"
+
+        // the corners of a 384-well plate
+        when {
+            function {
+                """
+                input[0] = ['A01', 'A24', 'P01', 'P24', 'h12']
+                input[1] = 384
+                """
+            }
+        }
+
+        then {
+            assert function.success
+            assert function.result == []
+        }
+    }
+
+    test("findUnexpectedWells: wells beyond the last row or column are returned, sorted") {
+
+        function "findUnexpectedWells"
+
+        // on a 96-well plate, I01 is beyond the last row, A13 beyond the last column, and AB28 beyond both;
+        // ids that are not letters followed by digits are left out
+        when {
+            function {
+                """
+                input[0] = ['H12', 'I01', 'AB28', 'A13', 'A01', 'well_3', '']
+                input[1] = 96
+                """
+            }
+        }
+
+        then {
+            assert function.success
+            assert function.result == ['A13', 'AB28', 'I01']
+        }
+    }
+
+    test("findUnexpectedWells: wells in column 0 are returned") {
+
+        function "findUnexpectedWells"
+
+        // columns are numbered from 1, so no plate has a column 0
+        when {
+            function {
+                """
+                input[0] = ['A01', 'B00', 'C0', 'D10']
+                input[1] = 384
+                """
+            }
+        }
+
+        then {
+            assert function.success
+            assert function.result == ['B00', 'C0']
+        }
+    }
+
+    test("findUnexpectedWells: two-letter rows fit a 1536-well plate up to row AF") {
+
+        function "findUnexpectedWells"
+
+        when {
+            function {
+                """
+                input[0] = ['AF48', 'AG01', 'AA49']
+                input[1] = 1536
+                """
+            }
+        }
+
+        then {
+            assert function.success
+            assert function.result == ['AA49', 'AG01']
+        }
+    }
+
+    test("findUnexpectedWells: an unsupported plate size is an error") {
+
+        function "findUnexpectedWells"
+
+        when {
+            function {
+                """
+                input[0] = ['A01']
+                input[1] = 24
+                """
+            }
+        }
+
+        then {
+            assert function.failed
+            def output = (function.stdout + function.stderr).join('\n')
+            assert output.contains("Plate size must be one of 96, 384, 1536, got 24.")
+        }
+    }
+
+    test("platemapWellErrors: wells that fit the plate size give no errors") {
+
+        function "platemapWellErrors"
+
+        when {
+            function {
+                """
+                input[0] = [plate_id: 'plate1', plate_size: 384, plate_size_declared: false, platemap_file: 'layout1.txt']
+                input[1] = ['A01', 'P24']
+                """
+            }
+        }
+
+        then {
+            assert function.success
+            assert function.result == []
+        }
+    }
+
+    test("platemapWellErrors: wells beyond a plate size from the samplesheet are reported with the plate and platemap") {
+
+        function "platemapWellErrors"
+
+        when {
+            function {
+                """
+                input[0] = [plate_id: 'plate1', plate_size: 96, plate_size_declared: true, platemap_file: 'layout1.txt']
+                input[1] = ['A01', 'P24', 'H13']
+                """
+            }
+        }
+
+        then {
+            assert function.success
+            assert function.result == [
+                "Plate 'plate1': 2 well(s) in platemap layout1.txt do not fit a 96-well plate (8 rows by 12 columns)," +
+                " the plate size from the samplesheet: H13, P24." +
+                " Set plate_size for this plate in the samplesheet to 96, 384, or 1536."
+            ]
+        }
+    }
+
+    test("platemapWellErrors: wells beyond the default plate size are reported as beyond the default") {
+
+        function "platemapWellErrors"
+
+        when {
+            function {
+                """
+                input[0] = [plate_id: 'plate1', plate_size: 384, plate_size_declared: false, platemap_file: 'layout1.txt']
+                input[1] = ['A01', 'AF48']
+                """
+            }
+        }
+
+        then {
+            assert function.success
+            assert function.result == [
+                "Plate 'plate1': 1 well(s) in platemap layout1.txt do not fit a 384-well plate (16 rows by 24 columns)," +
+                " the plate size the default, as the samplesheet has no plate_size for this plate: AF48." +
+                " Set plate_size for this plate in the samplesheet to 96, 384, or 1536."
+            ]
+        }
+    }
 }

@@ -19,7 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### `Changed`
 
-- Edge wells are now identified from a new optional `plate_size` samplesheet column (`96`, `384`, or `1536`; 384 if blank) instead of a plate size inferred from the wells present, and `COSMICQC_FILTER` fails if a plate has a well that does not fit a plate of its size.
+- Edge wells are now identified from a new optional `plate_size` samplesheet column (`96`, `384`, or `1536`; 384 if blank) instead of a plate size inferred from the wells present, and the pipeline stops before processing if a platemap has a well that does not fit a plate of that size.
 - `HIERARCHICAL_CLUSTERING` is renamed to `HIERARCHICAL_CLUSTERING_PROFILES`, and its outputs are renamed to `clustering_profiles_linkage_*.parquet`, `clustering_profiles_leaves_*.parquet`, and `clustering_profiles_summary_*.json`, to distinguish them from the feature clustering outputs.
   The `n_samples` and `n_samples_zero_length` keys in the clustering summary files are renamed to `n_profiles` and `n_profiles_zero_length`.
 - `--clustering_linkage_method` and `--clustering_distance_metric` are renamed to `--clustering_profiles_linkage_method` and `--clustering_profiles_distance_metric`.

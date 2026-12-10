@@ -13,6 +13,7 @@
 // Parse the analysis groups file, then build the lookup createGroupChannels uses to route partitions from every plate's
 // plate partition keys (platemap partition column values plus project and plate_id), and check
 // the analysis groups against those plate partition keys and for output tag collisions.
+// Each plate's platemap wells are also checked against the plate's size.
 // Errors abort the run here: structural errors in the file are raised by parseGroupings while
 // the workflow is being built, and the samplesheet is only emitted once the data checks pass,
 // so no process is submitted with a bad groups file. Each platemap file is processed once.
@@ -42,7 +43,18 @@ workflow CREATE_ANALYSIS_GROUPS {
                     // partition columns travel with meta even if a given platemap omits them
                     // (PYCYTOMINER_ANNOTATE fills any missing column with '_Absent_')
                     columns: (parsePlatemapColumns(platemap_file, platemap_well_column) + partition_columns).unique(),
+                    wells: parsePlatemapWells(platemap_file, platemap_well_column),
                 ]]
+            }
+            // every platemap well must fit the plate size of each plate that uses the platemap.
+            // Wells with profiles but no platemap row are dropped by PYCYTOMINER_ANNOTATE, so this covers every well used downstream.
+            def platemap_errors = metas.collectMany { meta ->
+                platemapWellErrors(meta, platemaps[meta.platemap_file.toString()].wells)
+            }
+            if (platemap_errors) {
+                error(
+                    "Platemap validation failed:\n" + platemap_errors.collect { err -> "  - ${err}" }.join("\n")
+                )
             }
             def plate_partition_keys = metas.collectMany { meta -> enumeratePlatePartitionKeys(meta, platemaps[meta.platemap_file.toString()].partition_values) }
             def analysis_groups = buildAnalysisGroups(parsed_groups, plate_partition_keys)
@@ -948,6 +960,84 @@ def parsePlatemapColumns(platemap_path, platemap_well_column) {
         )
     }
     return columns.findAll { col -> col != well_column }
+}
+
+//
+// Return the wells listed in a platemap file's well column, leaving out blank values.
+// The platemap is read with readPlatemap; parsePlatemapColumns checks that the well column is present.
+//
+def parsePlatemapWells(platemap_path, platemap_well_column) {
+    def well_column = addMetadataPrefix(platemap_well_column)
+    return readPlatemap(platemap_path)
+        .collect { row -> row[well_column] }
+        .findAll { well -> well }
+}
+
+//
+// Return the number of rows and columns, as [n_rows, n_cols], of a standard plate with plate_size wells.
+// cosmicqc_filter.py uses the same layouts to find edge wells.
+//
+def plateLayout(plate_size) {
+    def layouts = [96: [8, 12], 384: [16, 24], 1536: [32, 48]]
+    def layout = layouts[plate_size as Integer]
+    if (!layout) {
+        throw new Exception("Plate size must be one of ${layouts.keySet().join(', ')}, got ${plate_size}.")
+    }
+    return layout
+}
+
+//
+// Convert an alphabetical row label ('A', ..., 'H', ..., 'AB', ...) to a 1-based index.
+//
+def rowLettersToIndex(row_letters) {
+    def index = 0
+    row_letters.toUpperCase().each { letter ->
+        index = index * 26 + ((letter as char) - ('A' as char) + 1)
+    }
+    return index
+}
+
+//
+// Return the wells (sorted) that are not on a plate with plate_size wells:
+// those whose row or column is beyond the plate's layout, or whose column is 0 (columns are numbered from 1).
+// Wells are ids like 'A01', 'H12', or 'AB28'; ids of any other form are left out,
+// since their position is unknown.
+//
+def findUnexpectedWells(wells, plate_size) {
+    def (n_rows, n_cols) = plateLayout(plate_size)
+    return wells
+        .findAll { well ->
+            def match = well =~ /^([A-Za-z]+)([0-9]+)$/
+            if (!match.matches()) {
+                return false
+            }
+            def row = rowLettersToIndex(match.group(1))
+            def col = match.group(2) as Integer
+            row > n_rows || col < 1 || col > n_cols
+        }
+        .unique()
+        .sort()
+}
+
+//
+// Check one plate's platemap wells against the plate's size (meta.plate_size).
+// Returns a list of error messages: empty if every well fits, or one message listing the wells that do not.
+//
+def platemapWellErrors(meta, platemap_wells) {
+    def unexpected_wells = findUnexpectedWells(platemap_wells, meta.plate_size)
+    if (!unexpected_wells) {
+        return []
+    }
+    def (n_rows, n_cols) = plateLayout(meta.plate_size)
+    def size_source = meta.plate_size_declared
+        ? "from the samplesheet"
+        : "the default, as the samplesheet has no plate_size for this plate"
+    return [
+        "Plate '${meta.plate_id}': ${unexpected_wells.size()} well(s) in platemap ${meta.platemap_file} do not fit a" +
+        " ${meta.plate_size}-well plate (${n_rows} rows by ${n_cols} columns), the plate size ${size_source}:" +
+        " ${unexpected_wells.join(', ')}." +
+        " Set plate_size for this plate in the samplesheet to 96, 384, or 1536."
+    ]
 }
 
 //

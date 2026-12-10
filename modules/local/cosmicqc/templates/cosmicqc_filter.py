@@ -124,10 +124,15 @@ def parse_well_positions(wells: list[str]) -> dict[str, tuple[int, int]]:
 def find_unexpected_wells(
     positions: dict[str, tuple[int, int]], plate_size: int
 ) -> list[str]:
-    """Return the wells (sorted) whose row or column is beyond the layout of a plate of the given size."""
+    """
+    Return the wells (sorted) that are not on a plate of the given size: those whose row or column
+    is beyond the plate's layout, or whose column is 0 (columns are numbered from 1).
+    """
     n_rows, n_cols = PLATE_LAYOUTS[plate_size]
     return sorted(
-        well for well, (row, col) in positions.items() if row > n_rows or col > n_cols
+        well
+        for well, (row, col) in positions.items()
+        if row > n_rows or col < 1 or col > n_cols
     )
 
 
@@ -249,29 +254,13 @@ def main():
         col for col in OPTIONAL_METADATA if col in df.columns
     ]
 
-    # every well must fit the layout of the plate size from the samplesheet,
-    # whether or not edge wells are removed
     if plate_size not in PLATE_LAYOUTS:
         raise ValueError(
             f"Plate '{plate_id}': plate size must be one of {sorted(PLATE_LAYOUTS)}, got {plate_size}."
         )
+    # the workflow checks every platemap well against the plate size before annotation
+    # (CREATE_ANALYSIS_GROUPS), so the wells are not checked again here
     well_positions = parse_well_positions(df["Metadata_Well"].unique())
-    unexpected_wells = find_unexpected_wells(well_positions, plate_size)
-    if unexpected_wells:
-        n_rows, n_cols = PLATE_LAYOUTS[plate_size]
-        size_source = (
-            "from the samplesheet"
-            if plate_size_declared
-            else "the default, as the samplesheet has no plate_size for this plate"
-        )
-        print(
-            f"Plate '{plate_id}': {len(unexpected_wells)} well(s) do not fit a {plate_size}-well plate"
-            f" ({n_rows} rows by {n_cols} columns), the plate size {size_source}:"
-            f" {', '.join(unexpected_wells)}."
-            " Set plate_size for this plate in the samplesheet to 96, 384, or 1536.",
-            file=sys.stderr,
-        )
-        sys.exit(1)
 
     warning_messages = []
 

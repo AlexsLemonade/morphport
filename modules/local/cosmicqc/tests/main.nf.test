@@ -12,7 +12,7 @@ nextflow_process {
     //   with designed outliers (cells 7 and 15) and NaN values. As a 96-well plate, A01, H06, and E12 are
     //   edge wells; as a 384-well plate, only A01 is
     // - profiles_P1_no_image_number.parquet: the same plate without Metadata_ImageNumber
-    // - profiles_P1_well_P24.parquet: the same plate with well E12 renamed to P24, which does not fit a 96-well plate
+    // - profiles_P1_well_P24.parquet: the same plate with well E12 renamed to P24, a corner of a 384-well plate
     // - profiles_P1_empty.parquet: the same columns with no rows
     // - settings_main.json: outlier conditions for profiles_P1.parquet, three of which are skipped
     // - settings_all_skipped.json: only the two skipped outlier conditions
@@ -259,40 +259,6 @@ nextflow_process {
                 assert edge_filtering.edge_wells == ['A01', 'P24']
             }
             assert process.out.warnings == []
-        }
-    }
-
-    test("well beyond the plate size from the samplesheet, with edge wells removed - fails") {
-
-        when {
-            process {
-                processInputs("${moduleDir}/tests/fixtures", 'profiles_P1_well_P24.parquet',
-                    "${moduleDir}/tests/fixtures/settings_none.json", false, 96, true)
-            }
-        }
-
-        then {
-            assert process.failed
-            assert process.stdout.any { line ->
-                line.contains("Plate 'P1': 1 well(s) do not fit a 96-well plate (8 rows by 12 columns), the plate size from the samplesheet: P24.")
-            }
-        }
-    }
-
-    test("well beyond the plate size from the samplesheet, with edge wells included - fails") {
-
-        when {
-            process {
-                processInputs("${moduleDir}/tests/fixtures", 'profiles_P1_well_P24.parquet',
-                    "${moduleDir}/tests/fixtures/settings_none.json", true, 96, true)
-            }
-        }
-
-        then {
-            assert process.failed
-            assert process.stdout.any { line ->
-                line.contains("Plate 'P1': 1 well(s) do not fit a 96-well plate (8 rows by 12 columns), the plate size from the samplesheet: P24.")
-            }
         }
     }
 
