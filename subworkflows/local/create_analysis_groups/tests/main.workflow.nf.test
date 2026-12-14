@@ -14,8 +14,8 @@ nextflow_workflow {
                 """
                 def platemaps = "${projectDir}/stub/test-project/test/workspace/metadata/platemaps/test_batch/platemap"
                 input[0] = Channel.of(
-                    [plate_id: 'plate_001', project: 'test-project', platemap_file: "\${platemaps}/platemap_001.txt"],
-                    [plate_id: 'plate_002', project: 'test-project', platemap_file: "\${platemaps}/platemap_002.txt"],
+                    [plate_id: 'plate_001', project: 'test-project', plate_size: 384, plate_size_declared: false, platemap_file: "\${platemaps}/platemap_001.txt"],
+                    [plate_id: 'plate_002', project: 'test-project', plate_size: 384, plate_size_declared: false, platemap_file: "\${platemaps}/platemap_002.txt"],
                 )
                 // CREATE_ANALYSIS_GROUPS reads the groupings from a file, so write them to a temporary one
                 def groups_file = new File(File.createTempDir(), 'analysis_groups.yml')
@@ -82,8 +82,8 @@ nextflow_workflow {
                 """
                 def platemaps = "${projectDir}/stub/test-project/test/workspace/metadata/platemaps/test_batch/platemap"
                 input[0] = Channel.of(
-                    [plate_id: 'plate_001', project: 'test-project', platemap_file: "\${platemaps}/platemap_001.txt"],
-                    [plate_id: 'plate_002', project: 'test-project', platemap_file: "\${platemaps}/platemap_002.txt"],
+                    [plate_id: 'plate_001', project: 'test-project', plate_size: 384, plate_size_declared: false, platemap_file: "\${platemaps}/platemap_001.txt"],
+                    [plate_id: 'plate_002', project: 'test-project', plate_size: 384, plate_size_declared: false, platemap_file: "\${platemaps}/platemap_002.txt"],
                 )
                 // CREATE_ANALYSIS_GROUPS reads the groupings from a file, so write them to a temporary one
                 def groups_file = new File(File.createTempDir(), 'analysis_groups.yml')
@@ -123,8 +123,8 @@ nextflow_workflow {
                 """
                 def platemaps = "${projectDir}/stub/test-project/test/workspace/metadata/platemaps/test_batch/platemap"
                 input[0] = Channel.of(
-                    [plate_id: 'plate_001', project: 'test-project', platemap_file: "\${platemaps}/platemap_001.txt"],
-                    [plate_id: 'plate_002', project: 'test-project', platemap_file: "\${platemaps}/platemap_002.txt"],
+                    [plate_id: 'plate_001', project: 'test-project', plate_size: 384, plate_size_declared: false, platemap_file: "\${platemaps}/platemap_001.txt"],
+                    [plate_id: 'plate_002', project: 'test-project', plate_size: 384, plate_size_declared: false, platemap_file: "\${platemaps}/platemap_002.txt"],
                 )
                 // CREATE_ANALYSIS_GROUPS reads the groupings from a file, so write them to a temporary one
                 def groups_file = new File(File.createTempDir(), 'analysis_groups.yml')
@@ -152,6 +152,36 @@ nextflow_workflow {
             assert workflow.failed
             assert (workflow.stdout + workflow.stderr).any { line -> line.contains("Analysis groups validation failed") }
             assert (workflow.stdout + workflow.stderr).any { line -> line.contains("output tag 'cell__by_allele__gene_allele=mutant_allele'") }
+            assert workflow.out.samplesheet == []
+            assert workflow.out.analysis_groups == []
+        }
+    }
+
+    test("CREATE_ANALYSIS_GROUPS: platemap wells that do not fit a plate's size fail before anything is emitted") {
+
+        // both plates share a platemap with well P24, which fits a 384-well plate but not a 96-well plate
+        when {
+            workflow {
+                """
+                def platemap = new File(File.createTempDir('platemaps-'), 'layout1.txt')
+                platemap.text = 'well_position\\ttreatment\\nA01\\tDMSO\\nH12\\tdrugA\\nP24\\tdrugA\\n'
+                input[0] = Channel.of(
+                    [plate_id: 'plate_384', project: 'test-project', plate_size: 384, plate_size_declared: false, platemap_file: platemap.path],
+                    [plate_id: 'plate_96', project: 'test-project', plate_size: 96, plate_size_declared: true, platemap_file: platemap.path],
+                )
+                input[1] = null
+                input[2] = 'well_position'
+                """
+            }
+        }
+
+        then {
+            assert workflow.failed
+            def output = workflow.stdout + workflow.stderr
+            assert output.any { line -> line.contains("Platemap validation failed") }
+            assert output.any { line -> line.contains("Plate 'plate_96': 1 well(s) in platemap") }
+            assert output.any { line -> line.contains("do not fit a 96-well plate (8 rows by 12 columns), the plate size from the samplesheet: P24.") }
+            assert !output.any { line -> line.contains("Plate 'plate_384'") }
             assert workflow.out.samplesheet == []
             assert workflow.out.analysis_groups == []
         }

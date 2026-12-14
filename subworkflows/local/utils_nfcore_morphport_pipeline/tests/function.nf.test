@@ -59,4 +59,76 @@ nextflow_function {
             assert output.contains("multiple platemap files found for 'layout1'")
         }
     }
+
+    //
+    // validateInputSamplesheet
+    //
+
+    test("validateInputSamplesheet: a blank plate_size defaults to 384 and is marked as not declared") {
+
+        function "validateInputSamplesheet"
+
+        when {
+            function {
+                """
+                def base = File.createTempDir('samplesheet-')
+                new File(base, 'plate1.sqlite').text = ''
+                new File(base, 'layout1.csv').text = 'well,cell_line\\nC03,DAOY\\n'
+                input[0] = [
+                    [
+                        plate_id: 'plate1',
+                        project: 'my-project',
+                        source: 'my-lab',
+                        batch: 'batch1',
+                        sqlite_path: new File(base, 'plate1.sqlite').path,
+                        platemap_file: new File(base, 'layout1.csv').path,
+                        cytotable_preset: 'cellprofiler_sqlite',
+                        plate_size: null,
+                    ]
+                ]
+                """
+            }
+        }
+
+        then {
+            assert function.success
+            assert function.result.size() == 1
+            assert function.result[0].plate_size == 384
+            assert function.result[0].plate_size_declared == false
+        }
+    }
+
+    test("validateInputSamplesheet: a plate_size in the samplesheet is kept and marked as declared") {
+
+        function "validateInputSamplesheet"
+
+        when {
+            function {
+                """
+                def base = File.createTempDir('samplesheet-')
+                new File(base, 'plate1.sqlite').text = ''
+                new File(base, 'layout1.csv').text = 'well,cell_line\\nC03,DAOY\\n'
+                input[0] = [
+                    [
+                        plate_id: 'plate1',
+                        project: 'my-project',
+                        source: 'my-lab',
+                        batch: 'batch1',
+                        sqlite_path: new File(base, 'plate1.sqlite').path,
+                        platemap_file: new File(base, 'layout1.csv').path,
+                        cytotable_preset: 'cellprofiler_sqlite',
+                        plate_size: 96,
+                    ]
+                ]
+                """
+            }
+        }
+
+        then {
+            assert function.success
+            assert function.result.size() == 1
+            assert function.result[0].plate_size == 96
+            assert function.result[0].plate_size_declared == true
+        }
+    }
 }

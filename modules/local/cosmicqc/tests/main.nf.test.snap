@@ -3,14 +3,16 @@
         "content": [
             {
                 "plate_id": "P1",
-                "edge_wells_included": false
+                "edge_wells_included": false,
+                "plate_size": 96,
+                "plate_size_declared": true
             },
-            "cosmicqc_summary_P1.json:md5,c62cbcd8739668dfe200745acb31f62b",
+            "cosmicqc_summary_P1.json:md5,69dd29c794e32585edda541500f32237",
             [
                 "versions.yml:md5,4335a4f22e3aacb3d9e3c28286a720ae"
             ]
         ],
-        "timestamp": "2026-11-20T14:16:47.384116928",
+        "timestamp": "2026-12-09T16:19:12.293768724",
         "meta": {
             "nf-test": "0.9.5",
             "nextflow": "26.10.5"

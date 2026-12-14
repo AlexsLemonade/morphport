@@ -298,8 +298,8 @@
             [
                 "cosmicqc_outliers_plate_001.csv.gz:md5,68b329da9893e34099c7d8ad5cb9c940",
                 "cosmicqc_outliers_plate_002.csv.gz:md5,68b329da9893e34099c7d8ad5cb9c940",
-                "cosmicqc_summary_plate_001.json:md5,f5b133ae0d3110bd645d64ae6619cf94",
-                "cosmicqc_summary_plate_002.json:md5,7a30f4d6536a1d770ce185398eb39817",
+                "cosmicqc_summary_plate_001.json:md5,cc650aa4b88059350e2df357a7c03943",
+                "cosmicqc_summary_plate_002.json:md5,9243253e1d4a3cc0b516e38b241f1a4e",
                 "filtered_plate_001.parquet:md5,d41d8cd98f00b204e9800998ecf8427e",
                 "filtered_plate_002.parquet:md5,d41d8cd98f00b204e9800998ecf8427e",
                 "plate_001.parquet:md5,d41d8cd98f00b204e9800998ecf8427e",
@@ -365,10 +365,10 @@
                 "reference_normalized_features_well__drug_vs_dmso__gene_allele=wt.txt:md5,53d8ec25a66f004b4f22aead355dc744"
             ]
         ],
-        "timestamp": "2026-11-19T15:31:59.145320585",
+        "timestamp": "2026-12-09T16:37:48.038768",
         "meta": {
             "nf-test": "0.9.5",
-            "nextflow": "26.10.5"
+            "nextflow": "26.04.7"
         }
     }
 }

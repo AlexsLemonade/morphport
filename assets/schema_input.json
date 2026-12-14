@@ -56,6 +56,12 @@
                 "errorMessage": "Platemaps directory must be a valid directory path",
                 "meta": ["platemaps_dir"]
             },
+            "plate_size": {
+                "type": "integer",
+                "enum": [96, 384, 1536],
+                "errorMessage": "Plate size must be 96, 384, or 1536",
+                "meta": ["plate_size"]
+            },
             "cytotable_preset": {
                 "type": "string",
                 "enum": [

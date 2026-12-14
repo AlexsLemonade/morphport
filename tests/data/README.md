@@ -17,7 +17,7 @@ Each cell line is named for the case it tests when its drug wells are compared w
 | `dmso_only` | 8 DMSO, plus 4 DMSO edge wells | reference normalized; phenotypic activity has no drug wells to score, so it skips the group |
 | `one_dmso` | 1 DMSO, 7 drug | reference normalization skips the group (fewer than 2 reference wells per plate), so it is not scored |
 
-The edge wells (`A01`, `A24`, `P01`, `P24`) are removed by the edge well filter; they also mark the plates as 384-well plates.
+The edge wells (`A01`, `A24`, `P01`, `P24`) are removed by the edge well filter; the samplesheet has no `plate_size`, so the plates are treated as 384-well plates (the default).
 After they are removed, each cell line has 16 wells across the two plates, enough for embeddings and clustering.
 A group with no reference wells at all is tested by the stub run (see `stub/README.md`).
 

@@ -237,7 +237,14 @@ def validateInputSamplesheet(metas) {
 
         // update and return
         // (CREATE_ANALYSIS_GROUPS adds platemap_columns from the platemap)
-        meta + [sqlite_path: sqlite_path, platemap_file: platemap_path]
+        // a blank plate_size means a 384-well plate; plate_size_declared records whether the samplesheet
+        // gave a value, so COSMICQC_FILTER can warn when a plate left at the default looks like a smaller plate.
+        meta + [
+            sqlite_path: sqlite_path,
+            platemap_file: platemap_path,
+            plate_size: meta.plate_size ?: 384,
+            plate_size_declared: meta.plate_size as boolean,
+        ]
     }
 
     if (errors) {
