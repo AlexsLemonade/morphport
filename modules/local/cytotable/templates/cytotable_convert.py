@@ -112,7 +112,7 @@ def main():
             source_path=sqlite_file,
             dest_path=f"{plate_id}.parquet",
             dest_datatype="parquet",
-            chunksize=100_000,
+            chunk_size=100_000,
             parsl_config=Config(
                 executors=[HighThroughputExecutor(max_workers_per_node=parsl_workers)],
                 run_dir=parsl_run_dir,
