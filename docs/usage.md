@@ -66,9 +66,9 @@ Any columns not in the table below are ignored.
 | `platemap_file`    | No       | Path to the plate's platemap file. Takes precedence over `platemaps_dir`.
 | `platemaps_dir`    | No       | Path to a directory laid out like a CPG `metadata/platemaps` directory, used to look up the platemap as described [above](#plates-on-the-cell-painting-gallery). Defaults to the CPG location for CPG projects.
 | `plate_size`       | No       | Number of wells on the plate: `96`, `384` (default), or `1536`. Used to identify the wells on the edge of the plate, so set it for any plate that is not a 384-well plate. The pipeline stops if a plate's platemap has a well that does not fit a plate of this size.
-| `cytotable_preset` | No       | CytoTable preset used to convert the SQLite file to parquet: `cellprofiler_sqlite`, `cellprofiler_sqlite_cpg0016_jump` (default), or `cellprofiler_sqlite_pycytominer`. Use `skip` to skip conversion and read existing profiles from `parquet_path`.
+| `cytotable_preset` | No       | How CytoTable joins the tables of the SQLite file when converting it to parquet. With `auto` (default), CytoTable infers the joins from the data. To use the joins defined by a CytoTable preset, give its name: `cellprofiler_sqlite`, `cellprofiler_sqlite_cpg0016_jump`, or `cellprofiler_sqlite_pycytominer`. Use `skip` to skip conversion and read existing profiles from `parquet_path`.
 
-Existing parquet profiles need columns identifying each cell's plate, well, image, and object: `Metadata_Plate`, `Metadata_Well`, `Metadata_ImageNumber`, and `Metadata_ObjectNumber`, as written by the default CytoTable preset.
+Existing parquet profiles need columns identifying each cell's plate, well, image, and object: `Metadata_Plate`, `Metadata_Well`, `Metadata_ImageNumber`, and `Metadata_ObjectNumber`, as written by the pipeline's default CytoTable conversion.
 The names written by the `cellprofiler_sqlite_pycytominer` preset (`Image_Metadata_Plate`, `Image_Metadata_Well`, and `Metadata_Cells_Number_Object_Number`) are also accepted.
 
 Projects whose names do not follow the CPG format (`cpgNNNN-...`) must provide `sqlite_path` (or `parquet_path`) and one of `platemap_file` or `platemaps_dir`.

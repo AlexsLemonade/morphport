@@ -1,0 +1,187 @@
+nextflow_process {
+
+    name "Test Process CYTOTABLE_CONVERT"
+    script "../main.nf"
+    process "CYTOTABLE_CONVERT"
+    tag "modules"
+    tag "modules_local"
+    tag "cytotable"
+
+    // Fixtures in tests/fixtures are written by tests/fixtures/generate_fixtures.py (see its docstring).
+    // Both plates have 6 images (2 sites in each of wells A01, A02, and B01) with 3, 4, 5, 3, 4, and 5 cells:
+    // - plate_three_compartments.sqlite: Image, Cells, Nuclei, and Cytoplasm tables;
+    //   each cytoplasm's parent nucleus is numbered in reverse within its image
+    // - plate_cells_only.sqlite: Image and Cells tables only
+    // Feature values are calculated from the keys:
+    // Cells_AreaShape_Area = 100 * ImageNumber + ObjectNumber, Nuclei_AreaShape_Area = 1000 * ImageNumber + ObjectNumber,
+    // and Cytoplasm_AreaShape_Area = 10000 * ImageNumber + ObjectNumber
+
+    // Input tuple, as Groovy source text; a closure because moduleDir is only defined inside a test.
+    def plateInput = { fixtureDir, sqlite, preset -> """[
+        [plate_id: 'plate_001', cytotable_preset: '${preset}'],
+        file('${fixtureDir}/${sqlite}'),
+    ]""" }
+
+    // Expected values per cell, in image and object order
+    def cellsPerImage = [3, 4, 5, 3, 4, 5]
+    def imageWells = ['A01', 'A01', 'A02', 'A02', 'B01', 'B01']
+    def imageNumbers = (1..6).collectMany { image -> [image as Long] * cellsPerImage[image - 1] }
+    def objectNumbers = (1..6).collectMany { image -> (1..cellsPerImage[image - 1]).collect { object -> object as Long } }
+    def wells = (1..6).collectMany { image -> [imageWells[image - 1]] * cellsPerImage[image - 1] }
+    def cellAreas = (1..6).collectMany { image ->
+        (1..cellsPerImage[image - 1]).collect { object -> (100 * image + object) as Double }
+    }
+    def cytoplasmAreas = (1..6).collectMany { image ->
+        (1..cellsPerImage[image - 1]).collect { object -> (10000 * image + object) as Double }
+    }
+    // each cell's nucleus is numbered in reverse within its image
+    def nucleusNumbers = (1..6).collectMany { image ->
+        (1..cellsPerImage[image - 1]).collect { object -> (cellsPerImage[image - 1] + 1 - object) as Long }
+    }
+    def nucleusAreas = (1..6).collectMany { image ->
+        (1..cellsPerImage[image - 1]).collect { object ->
+            (1000 * image + cellsPerImage[image - 1] + 1 - object) as Double
+        }
+    }
+
+    // Values of a named column from the rows of a parquet file, with rows in image and object order
+    // (CytoTable does not write rows in a set order)
+    def columnValues = { parquet, column ->
+        def names = parquet.columnNames.toList()
+        def imageIndex = names.indexOf('Metadata_ImageNumber')
+        def objectIndex = names.indexOf('Metadata_ObjectNumber')
+        def index = names.indexOf(column)
+        parquet.rows
+            .sort(false) { row -> [row[imageIndex], row[objectIndex]] }
+            .collect { row -> row[index] }
+    }
+
+    test("auto - infers the joins for a plate with three compartments") {
+
+        when {
+            process {
+                """
+                input[0] = ${plateInput("${moduleDir}/tests/fixtures", 'plate_three_compartments.sqlite', 'auto')}
+                """
+            }
+        }
+
+        then {
+            assert process.success
+            def (meta, parquet) = process.out.parquet[0]
+            assert meta.plate_id == 'plate_001'
+            assert file(parquet).name == 'plate_001.parquet'
+            assert path(process.out.versions[0]).text.contains('cytotable:')
+
+            def converted = path(parquet).parquet
+            with(converted) {
+                // one row per cell
+                assert rowCount == 24
+                // the identifier columns used downstream have their standard names, and each appears once
+                assert columnNames == [
+                    'Metadata_TableNumber', 'Metadata_ImageNumber', 'Image_Metadata_Row', 'Image_Metadata_Site',
+                    'Metadata_ObjectNumber', 'Metadata_Plate', 'Metadata_Well',
+                    'Image_Count_Cells', 'Image_FileName_OrigDNA',
+                    'Cytoplasm_AreaShape_Area', 'Cytoplasm_Number_Object_Number',
+                    'Cytoplasm_Parent_Cells', 'Cytoplasm_Parent_Nuclei',
+                    'Cells_AreaShape_Area', 'Cells_Number_Object_Number',
+                    'Nuclei_AreaShape_Area', 'Nuclei_Number_Object_Number',
+                ]
+                assert schema.subMap(['Metadata_Plate', 'Metadata_Well', 'Metadata_ImageNumber', 'Metadata_ObjectNumber']) == [
+                    Metadata_Plate: String, Metadata_Well: String, Metadata_ImageNumber: Long, Metadata_ObjectNumber: Long,
+                ]
+                assert schema.subMap(['Cytoplasm_AreaShape_Area', 'Cells_AreaShape_Area', 'Nuclei_AreaShape_Area']) == [
+                    Cytoplasm_AreaShape_Area: Double, Cells_AreaShape_Area: Double, Nuclei_AreaShape_Area: Double,
+                ]
+            }
+            // every cell is present once, with the image's plate and well
+            assert columnValues(converted, 'Metadata_ImageNumber') == imageNumbers
+            assert columnValues(converted, 'Metadata_ObjectNumber') == objectNumbers
+            assert columnValues(converted, 'Metadata_Plate') == ['plate_001'] * 24
+            assert columnValues(converted, 'Metadata_Well') == wells
+            // each row has the features of the cytoplasm's parent cell and parent nucleus
+            assert columnValues(converted, 'Cytoplasm_AreaShape_Area') == cytoplasmAreas
+            assert columnValues(converted, 'Cells_AreaShape_Area') == cellAreas
+            assert columnValues(converted, 'Nuclei_Number_Object_Number') == nucleusNumbers
+            assert columnValues(converted, 'Nuclei_AreaShape_Area') == nucleusAreas
+        }
+    }
+
+    test("auto - converts a plate with only a Cells table") {
+
+        when {
+            process {
+                """
+                input[0] = ${plateInput("${moduleDir}/tests/fixtures", 'plate_cells_only.sqlite', 'auto')}
+                """
+            }
+        }
+
+        then {
+            assert process.success
+            def converted = path(process.out.parquet[0][1]).parquet
+            with(converted) {
+                assert rowCount == 24
+                assert columnNames == [
+                    'Metadata_TableNumber', 'Metadata_ImageNumber', 'Image_Metadata_Row', 'Image_Metadata_Site',
+                    'Metadata_ObjectNumber', 'Metadata_Plate', 'Metadata_Well',
+                    'Image_Count_Cells', 'Image_FileName_OrigDNA',
+                    'Cells_AreaShape_Area', 'Cells_Number_Object_Number',
+                ]
+            }
+            assert columnValues(converted, 'Metadata_ImageNumber') == imageNumbers
+            assert columnValues(converted, 'Metadata_ObjectNumber') == objectNumbers
+            assert columnValues(converted, 'Metadata_Well') == wells
+            assert columnValues(converted, 'Cells_AreaShape_Area') == cellAreas
+        }
+    }
+
+    test("named preset - joins the same cells as auto") {
+
+        when {
+            process {
+                """
+                input[0] = ${plateInput("${moduleDir}/tests/fixtures", 'plate_three_compartments.sqlite', 'cellprofiler_sqlite_cpg0016_jump')}
+                """
+            }
+        }
+
+        then {
+            assert process.success
+            def converted = path(process.out.parquet[0][1]).parquet
+            with(converted) {
+                assert rowCount == 24
+                // the preset writes the same identifier and feature columns as auto;
+                // its other columns differ (e.g. a TableNumber column for each table)
+                assert columnNames.toList().containsAll([
+                    'Metadata_Plate', 'Metadata_Well', 'Metadata_ImageNumber', 'Metadata_ObjectNumber',
+                    'Cytoplasm_AreaShape_Area', 'Cells_AreaShape_Area', 'Nuclei_AreaShape_Area',
+                ])
+            }
+            assert columnValues(converted, 'Metadata_ImageNumber') == imageNumbers
+            assert columnValues(converted, 'Metadata_ObjectNumber') == objectNumbers
+            assert columnValues(converted, 'Metadata_Well') == wells
+            assert columnValues(converted, 'Cytoplasm_AreaShape_Area') == cytoplasmAreas
+            assert columnValues(converted, 'Cells_AreaShape_Area') == cellAreas
+            assert columnValues(converted, 'Nuclei_AreaShape_Area') == nucleusAreas
+        }
+    }
+
+    test("stub") {
+
+        options "-stub"
+
+        when {
+            process {
+                """
+                input[0] = ${plateInput("${moduleDir}/tests/fixtures", 'plate_three_compartments.sqlite', 'auto')}
+                """
+            }
+        }
+
+        then {
+            assert process.success
+            assert snapshot(process.out).match()
+        }
+    }
+}
