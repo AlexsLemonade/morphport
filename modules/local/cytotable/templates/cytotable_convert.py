@@ -2,8 +2,16 @@
 """
 Nextflow template script to convert a CellProfiler SQLite database to Parquet format using the cytotable library.
 It is designed to be run as part of a Nextflow workflow, with parameters passed in from the workflow.
+
+The cytotable_preset value 'auto' has CytoTable infer how to join the image and compartment tables from the data,
+rather than use the join defined by a named preset; any other value is passed to CytoTable as a preset name.
+
+Downstream steps identify cells by Metadata_Plate, Metadata_Well, Metadata_ImageNumber, and Metadata_ObjectNumber.
+With 'auto', the plate and well columns are listed as identifying columns so that CytoTable writes them with those names
+(as the cellprofiler_sqlite_cpg0016_jump preset does) and not as Image_Metadata_Plate and Image_Metadata_Well.
 """
 
+import logging
 import os
 import sys
 import tempfile
@@ -21,6 +29,43 @@ def write_versions(task_process: str):
         f.write(f"    cytotable: {version('cytotable')}\\n")
         f.write(f"    duckdb: {version('duckdb')}\\n")
         f.write(f"    pyarrow: {version('pyarrow')}\\n")
+
+
+# Tables read from the SQLite file when the joins are inferred (cytotable_preset 'auto').
+# Table names are matched without regard to case, with or without a prefix (e.g. Cells or Per_Cells);
+# compartments with no table in the file are skipped.
+AUTO_METADATA_TABLES = ["image"]
+AUTO_COMPARTMENT_TABLES = ["cells", "cytoplasm", "nuclei"]
+
+# Source columns that CytoTable renames with the Metadata_ prefix (e.g. Metadata_ImageNumber, Metadata_ObjectNumber)
+# when the joins are inferred. Other columns get the prefix of their table instead (e.g. Image_Metadata_Site).
+# These are CytoTable's defaults, plus Metadata_Plate and Metadata_Well, which are kept as named.
+AUTO_IDENTIFYING_COLUMNS = [
+    "ImageNumber",
+    "ObjectNumber",
+    "TableNumber",
+    "Metadata_Plate",
+    "Metadata_Well",
+    "Parent_Cells",
+    "Parent_Cytoplasm",
+    "Parent_Nuclei",
+]
+
+
+def build_convert_args(cytotable_preset: str) -> dict:
+    """
+    Build the cytotable.convert() arguments that define the tables to read and how to join them.
+    'auto' infers the joins from the data; any other value is used as a CytoTable preset name.
+    """
+    if cytotable_preset == "auto":
+        return {
+            "preset": None,
+            "joins": "infer",
+            "metadata": AUTO_METADATA_TABLES,
+            "compartments": AUTO_COMPARTMENT_TABLES,
+            "identifying_columns": AUTO_IDENTIFYING_COLUMNS,
+        }
+    return {"preset": cytotable_preset}
 
 
 def main():
@@ -54,17 +99,25 @@ def main():
     # import after environment variable is set to ensure cytotable picks up the correct thread count
     import cytotable  # noqa: E402
 
+    # report the inferred joins (base table, joined tables, and matched rows) in the task log;
+    # the handler is added to the cytotable logger only, as a root handler would also print parsl's debug messages
+    cytotable_logger = logging.getLogger("cytotable")
+    cytotable_logger.setLevel(logging.INFO)
+    cytotable_logger.addHandler(logging.StreamHandler())
+
+    convert_args = build_convert_args(cytotable_preset=cytotable_preset)
+
     with tempfile.TemporaryDirectory() as parsl_run_dir:
         cytotable.convert(
             source_path=sqlite_file,
             dest_path=f"{plate_id}.parquet",
             dest_datatype="parquet",
-            preset=cytotable_preset,
             chunksize=100_000,
             parsl_config=Config(
                 executors=[HighThroughputExecutor(max_workers_per_node=parsl_workers)],
                 run_dir=parsl_run_dir,
             ),
+            **convert_args,
         )
 
     write_versions(task_process)
