@@ -5,8 +5,8 @@ process CYTOTABLE_CONVERT {
     conda "${moduleDir}/environment.yml"
     container {
         workflow.containerEngine == 'singularity' && !task.ext.singularity_pull_docker_container
-            ? 'oras://community.wave.seqera.io/library/python_ca-certificates_python-duckdb_pyarrow_pruned:2c18f088c6c0c6ad'
-            : 'community.wave.seqera.io/library/python_ca-certificates_python-duckdb_pyarrow_pruned:db49352681a8da84'
+            ? 'oras://community.wave.seqera.io/library/python_ca-certificates_python-duckdb_pyarrow_pruned:2b80aba48f19e527'
+            : 'community.wave.seqera.io/library/python_ca-certificates_python-duckdb_pyarrow_pruned:b2bf39bfd8e6bd95'
     }
 
     input:
