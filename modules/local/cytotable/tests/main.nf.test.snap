@@ -1,0 +1,37 @@
+{
+    "stub": {
+        "content": [
+            {
+                "0": [
+                    [
+                        {
+                            "plate_id": "plate_001",
+                            "cytotable_preset": "auto"
+                        },
+                        "plate_001.parquet:md5,d41d8cd98f00b204e9800998ecf8427e"
+                    ]
+                ],
+                "1": [
+                    "versions.yml:md5,2cc9013fed26d0d5de54f955d02969cc"
+                ],
+                "parquet": [
+                    [
+                        {
+                            "plate_id": "plate_001",
+                            "cytotable_preset": "auto"
+                        },
+                        "plate_001.parquet:md5,d41d8cd98f00b204e9800998ecf8427e"
+                    ]
+                ],
+                "versions": [
+                    "versions.yml:md5,2cc9013fed26d0d5de54f955d02969cc"
+                ]
+            }
+        ],
+        "timestamp": "2026-12-16T15:26:04.416096887",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.5"
+        }
+    }
+}
