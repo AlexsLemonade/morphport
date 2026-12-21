@@ -1,5 +1,8 @@
 # Reference normalization is a separate per-group step
 
+Superseded by Decision-002: each plate is now normalized once, to the experiment's normalization reference, and there is no separate reference normalization.
+This record is kept for the reasoning behind the earlier design.
+
 Plate normalization fits each plate to all of its wells by default, because some projects (such as the cell-line atlas) have no controls, but phenotypic activity and consensus similarity compare profiles to a comparison reference such as DMSO.
 We therefore apply reference normalization per analysis group, after feature selection and on top of plate normalization, in its own module (`PYCYTOMINER_REFERENCE_NORMALIZE`): each plate's per-well profiles are normalized (center and scale, with its own method, `pycytominer_reference_normalize_method`) to that plate's reference wells, matched on the grouping, subgroup, and comparison columns that are not reference columns (so each cell type uses its own reference wells, even in a group that pools cell types).
 Only groups with a comparison reference are reference normalized; phenotypic activity and consensus similarity both read its output for those groups, so both analyses use the same profiles.
