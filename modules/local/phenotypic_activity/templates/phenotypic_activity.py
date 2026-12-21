@@ -24,6 +24,7 @@ features_file, and then:
 5. Computes each test condition's mAP (the mean of its wells' AP) and
    a p-value from a copairs null distribution, plus a BH-corrected p-value for the group.
    A test condition is called as active when its corrected p-value is below fdr_threshold.
+   An fdr_threshold of 1 is a special case: every scored test condition is called as active.
 
 Writes one row per scored test condition, with its counts, mAP, p-values, and the active
 call, and a JSON summary. Groups with no profiles (skipped by reference normalization), no
@@ -154,7 +155,8 @@ def null_size_warnings(null_size: int, fdr_threshold: float) -> list[str]:
     A warning if no test condition can be called as active with this null_size, or no warnings.
     copairs' p-values are (hits + 1) / (null_size + 1), so the smallest is 1 / (null_size + 1),
     and BH correction never makes a p-value smaller. A test condition is called as active when
-    its corrected p-value is below fdr_threshold.
+    its corrected p-value is below fdr_threshold, or always when fdr_threshold is 1; the smallest
+    possible p-value is below 1 for any null_size, so an fdr_threshold of 1 never warns.
     """
     min_p_value = 1 / (null_size + 1)
     if min_p_value < fdr_threshold:
@@ -474,7 +476,12 @@ def main():
     activity = map_scores.merge(
         counts, left_on=comparison_column, right_index=True, how="left"
     )
-    activity["active"] = activity["below_corrected_p"].astype(bool)
+    if fdr_threshold == 1.0:
+        # special case: a threshold of 1 calls every scored test condition as active,
+        # including any with a corrected p-value of exactly 1
+        activity["active"] = True
+    else:
+        activity["active"] = activity["below_corrected_p"].astype(bool)
     activity = activity[
         [
             comparison_column,

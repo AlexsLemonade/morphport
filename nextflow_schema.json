@@ -299,7 +299,7 @@
                     "default": 0.05,
                     "exclusiveMinimum": 0.0,
                     "maximum": 1.0,
-                    "description": "A test condition is called as active when its Benjamini-Hochberg corrected p-value (corrected across the test conditions in its analysis group) is below this threshold."
+                    "description": "A test condition is called as active when its Benjamini-Hochberg corrected p-value (corrected across the test conditions in its analysis group) is below this threshold. With a threshold of 1, every scored test condition is called as active."
                 },
                 "consensus_min_wells": {
                     "type": "integer",
