@@ -66,7 +66,8 @@ input:
               using the observed similarities) or copied (the copairs 0.5.x null)
             null_size: Number of draws from the null distribution (at least 1)
             fdr_threshold: Threshold (between 0 and 1) on the Benjamini-Hochberg corrected p-value
-              below which a test condition is called as active
+              below which a test condition is called as active; with a threshold of 1, every scored
+              test condition is called as active
             seed: Random seed for the null distribution (at least 0)
             min_wells: Minimum number of wells a comparison column value (e.g. a treatment) needs in a
               cell type to be scored in that cell type.

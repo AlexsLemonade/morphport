@@ -310,6 +310,33 @@ nextflow_process {
         }
     }
 
+    test("fdr_threshold of 1 - every scored test condition is active") {
+
+        when {
+            process {
+                processInputs("${moduleDir}/tests/fixtures", treatmentMeta, 'profiles_treatments.parquet', 'features.txt', defaultOptions + [fdr_threshold: 1.0])
+            }
+        }
+
+        then {
+            assert process.success
+            def (_meta, activityFile, summaryFile) = process.out.result[0]
+            def rows = null
+            with(path(activityFile).parquet) {
+                assert rowCount == 2
+                rows = rowMaps(delegate)
+            }
+            // drugInactive is called as active too, whatever its corrected p-value
+            assert rows.every { row -> row.active == true }
+            def summary = path(summaryFile).json
+            assert summary.map_fdr_threshold == 1.0
+            assert summary.n_test_conditions_scored == 2
+            assert summary.n_test_conditions_active == 2
+            // no null size warning: any p-value passes
+            assert process.out.warnings == []
+        }
+    }
+
     test("missing option - fails") {
 
         // fdr_threshold is misspelled: the unknown key is ignored, and the missing one fails

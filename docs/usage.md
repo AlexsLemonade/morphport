@@ -113,6 +113,7 @@ These parameters control the two steps:
 - `--phenotypic_activity_null_size`: the number of null draws for each mAP p-value (default 1,000,000).
   Smaller values run faster but limit the smallest possible p-value, so no test condition may be called as active.
 - `--phenotypic_activity_fdr_threshold`: the corrected p-value below which a test condition is called as active (default 0.05).
+  With a threshold of 1, every scored test condition is called as active.
 - `--consensus_min_wells`: the minimum number of wells a test condition needs in each cell type to be scored (default 2).
 - `--random_seed`: the seed for the null distribution.
 
