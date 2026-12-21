@@ -151,7 +151,7 @@ filter:
 `filter` never divides the grouping into more groups, and it is applied first, to every profile, including those of `always_include` values.
 A column may be in both `filter` and `group_by`: with `cell_type: one_per_value`, `filter: { cell_type: [lineA, lineB] }` gives one group for each of those two cell types only.
 
-Columns that are in neither `group_by` nor `filter` are not used: profiles with any value of those columns are included.
+Columns that are not named in `group_by`, `filter`, or `exclude` are not used: profiles with any value of those columns are included.
 
 ### How display groups are formed
 
@@ -179,9 +179,12 @@ Values listed in `always_include` do not form a choice of their own.
 With `treatment: one_per_value` and `always_include: { treatment: DMSO }`, there is one group per drug, each also containing DMSO wells, and no DMSO-only group.
 For the same reason, an `always_include` value may not also be listed in a named set; that is an **error**.
 
+Every `always_include` column must also be a `group_by` column; naming any other column is an **error**, since the groups have no choice in that column to add to.
+
 ### `exclude` (optional)
 
 A mapping from columns to values that are in **no** display group of the grouping.
+It may name any column, whether or not the column is in `group_by` or `filter`.
 Use it to drop values from a `one_per_value` column, or to account for values that are deliberately left out of named sets, such as drugs with no known mechanism of action.
 
 ### Accounting for all values

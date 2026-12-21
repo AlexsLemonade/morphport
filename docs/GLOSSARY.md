@@ -125,7 +125,7 @@ _Avoid_: comparison reference, consensus reference, baseline, negative control (
 
 **Consensus profile**:
 A single profile summarizing all the per-well profiles of one test condition, pooled across every plate and batch in the experiment.
-Consensus profiles are built only from per-well profiles and never include reference wells.
+Consensus profiles are built only from per-well profiles and never include mAP reference wells.
 They are built from plate-normalized profiles, so they describe a change from the normalization reference.
 _Avoid_: signature, level 5 profile, treatment profile
 
@@ -135,7 +135,8 @@ It is calculated once per experiment and does not depend on display groups; a di
 
 **Phenotypic activity**:
 Whether the per-well profiles of one test condition are more similar to each other than to the mAP reference wells, scored by mean average precision (mAP) once per experiment.
-Profiles are compared only with others of the same cell type, and the score covers all of the test condition's profiles.
+Unless cell type is a test condition column, profiles are compared only with others of the same cell type.
+The score covers all of the test condition's profiles.
 A test condition is called as **active** when its mAP is significant after correcting for the number of test conditions in the experiment; the uncorrected p-value is kept so that the correction can be redone for any subset of test conditions.
 It is defined only for experiments with a mAP reference.
 _Avoid_: activity score, hit (when referring to a test condition called as active)
