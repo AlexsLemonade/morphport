@@ -7,7 +7,7 @@ This document specifies the format of the analysis groups file (`--analysis_grou
 > Until that work is complete, the pipeline and [`assets/analysis_groups_example.yaml`](../assets/analysis_groups_example.yaml) still use the previous format, which is described in earlier versions of this document.
 
 An experiment is all the plates listed in one sample sheet.
-Normalization, feature selection, and comparisons between test conditions are done once for the whole experiment.
+Normalization, feature selection, and the scoring of test conditions are done once for the whole experiment.
 Display groups only choose which profiles are embedded (PCA and UMAP) and clustered together: every display group uses the same features, the same feature values, and the same scores.
 
 ## Top-level structure
@@ -20,7 +20,7 @@ groupings:
   - <grouping entry>
 ```
 
-If no analysis groups file is given, the experiment uses the default settings (no comparisons), and each aggregate level (`cell` and `well`) gets a single display group containing all of the experiment's profiles.
+If no analysis groups file is given, the experiment uses the default settings (no test conditions), and each aggregate level (`cell` and `well`) gets a single display group containing all of the experiment's profiles.
 
 Column names may be written with or without the `Metadata_` prefix throughout (the prefix is added automatically if missing).
 Values are compared to the platemap as text, but YAML converts some unquoted values to other types first.
@@ -28,7 +28,7 @@ For example, `0.10` becomes `0.1`, `010` becomes `8`, `yes` becomes `true`, and 
 Quote values like these (e.g., `exclude: { dose: ["0.10"] }`) so they match the platemap exactly.
 
 Wherever a column takes a list of values, a single value may be written without brackets (`treatment: DMSO` is the same as `treatment: [DMSO]`).
-The same is true of `comparison_columns` with a single column.
+The same is true of `test_condition_columns` with a single column.
 
 ## Experiment settings
 
@@ -36,8 +36,8 @@ The same is true of `comparison_columns` with a single column.
 experiment:
   normalization_reference: # optional; default is all wells on each plate
     treatment: DMSO
-  comparison_columns: treatment # optional
-  map_reference: # optional; if not included, no mAP scores are calculated; requires comparison_columns
+  test_condition_columns: treatment # optional
+  map_reference: # optional; if not included, no mAP scores are calculated; requires test_condition_columns
     treatment: DMSO
 ```
 
@@ -53,28 +53,28 @@ Without it, each plate is normalized to all of its wells.
 Typical choices are a reference cell line that is on every plate of a cell line atlas (`cell_type: U2OS`), or the solvent control wells of a compound screen (`treatment: DMSO`).
 A plate with no matching wells cannot be normalized, which is an **error**.
 
-### `comparison_columns` (optional)
+### `test_condition_columns` (optional)
 
-One column, or a list of columns, whose values are compared across the experiment.
-Per-well profiles that share a value in every comparison column are replicates of one test condition.
+One column, or a list of columns, whose values identify the experiment's test conditions.
+Per-well profiles that share a value in every test condition column are replicates of one test condition.
 Each test condition gets one consensus profile, and, if there is an mAP reference, one phenotypic activity (mAP) score.
 
-- `comparison_columns: treatment` compares the treatments in a screen.
-- `comparison_columns: [treatment, dose]` compares each dose of each treatment separately.
-- `comparison_columns: cell_type` compares the cell lines in an atlas.
+- `test_condition_columns: treatment` makes each treatment in a screen a test condition.
+- `test_condition_columns: [treatment, dose]` makes each dose of each treatment its own test condition.
+- `test_condition_columns: cell_type` makes each cell line in an atlas a test condition.
 
-Comparisons use per-well profiles only.
+Consensus profiles and mAP scores use per-well profiles only.
 
 ### `map_reference` (optional)
 
 The wells that test conditions are measured against when scoring phenotypic activity, given as one column and its value or list of values.
 This is usually a control such as DMSO.
-The column must be one of the comparison columns; naming any other column is an **error**.
-For example, to compare cell lines treated with a single compound against their DMSO wells, use `comparison_columns: [cell_type, treatment]` with `map_reference: { treatment: DMSO }`.
+The column must be one of the test condition columns; naming any other column is an **error**.
+For example, to compare cell lines treated with a single compound against their DMSO wells, use `test_condition_columns: [cell_type, treatment]` with `map_reference: { treatment: DMSO }`.
 
 mAP reference wells are never a test condition, so they get no consensus profile and no mAP score.
 Without `map_reference`, no mAP scores are calculated.
-`map_reference` without `comparison_columns` is an **error**, as is a listed value that appears in no platemap.
+`map_reference` without `test_condition_columns` is an **error**, as is a listed value that appears in no platemap.
 
 The mAP reference is separate from the normalization reference, though in a compound screen both are usually the DMSO wells.
 
@@ -206,7 +206,7 @@ A cell line atlas, with untreated cells and U2OS on every plate:
 experiment:
   normalization_reference:
     cell_type: U2OS
-  comparison_columns: cell_type
+  test_condition_columns: cell_type
 
 groupings:
   # every cell line together
@@ -228,7 +228,7 @@ A compound screen in a single cell line:
 experiment:
   normalization_reference:
     treatment: DMSO
-  comparison_columns: treatment
+  test_condition_columns: treatment
   map_reference:
     treatment: DMSO
 
@@ -264,4 +264,4 @@ groupings:
 - **Removing wells from the experiment.** Every well that passes quality control, on every plate in the sample sheet, is part of the experiment and contributes to feature selection; `filter` and `exclude` only affect display groups.
   There is no way to use this file to leave wells out of the experiment by their platemap values (e.g., one time point).
   This could be added in the future by extending the `experiment` section with its own `filter` and `exclude` keys, applied before normalization and feature selection.
-- **Separate settings for one display group.** A display group cannot have its own feature selection, normalization, or comparisons.
+- **Separate settings for one display group.** A display group cannot have its own feature selection, normalization, or test conditions.

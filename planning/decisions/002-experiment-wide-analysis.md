@@ -6,7 +6,7 @@ Analysis groups used to carry their own feature selection, reference normalizati
 We therefore treat all the plates from one sample sheet as an experiment and do everything that determines values once per experiment:
 each plate is normalized once, to the experiment's normalization reference;
 features are selected once;
-and phenotypic activity (mAP) and consensus profiles are calculated once, from comparison columns and an mAP reference set for the experiment.
+and phenotypic activity (mAP) and consensus profiles are calculated once, from test condition columns and an mAP reference set for the experiment.
 
 Groupings produce display groups, which only select the profiles that are embedded and clustered together and never change features, feature values, or scores.
 
