@@ -72,8 +72,10 @@ def validate_params(
         )
     if null_size < 1:
         raise ValueError(f"null_size must be >= 1, got {null_size}")
-    if not 0.0 < fdr_threshold < 1.0:
-        raise ValueError(f"fdr_threshold must be between 0 and 1, got {fdr_threshold}")
+    if not 0.0 < fdr_threshold <= 1.0:
+        raise ValueError(
+            f"fdr_threshold must be greater than 0 and no more than 1, got {fdr_threshold}"
+        )
     if seed < 0:
         raise ValueError(f"seed must be >= 0, got {seed}")
     if min_wells < 1:

@@ -19,6 +19,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### `Changed`
 
+- CytoTable is updated to 1.3.2, and the `cytotable_preset` samplesheet column now accepts `auto`, which has CytoTable infer how to join the SQLite tables from the data.
+  `auto` is the new default, replacing `cellprofiler_sqlite_cpg0016_jump`; the named presets can still be set for each plate.
 - Edge wells are now identified from a new optional `plate_size` samplesheet column (`96`, `384`, or `1536`; 384 if blank) instead of a plate size inferred from the wells present, and the pipeline stops before processing if a platemap has a well that does not fit a plate of that size.
 - `HIERARCHICAL_CLUSTERING` is renamed to `HIERARCHICAL_CLUSTERING_PROFILES`, and its outputs are renamed to `clustering_profiles_linkage_*.parquet`, `clustering_profiles_leaves_*.parquet`, and `clustering_profiles_summary_*.json`, to distinguish them from the feature clustering outputs.
   The `n_samples` and `n_samples_zero_length` keys in the clustering summary files are renamed to `n_profiles` and `n_profiles_zero_length`.
@@ -38,6 +40,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Outputs are no longer nested in `edge_wells_included/` and `edge_wells_excluded/` directories.
 
 ### `Fixed`
+
+- `CYTOTABLE_CONVERT` now correctly passes its chunk size to CytoTable, for improved performance on large plates.
 
 ### `Dependencies`
 
